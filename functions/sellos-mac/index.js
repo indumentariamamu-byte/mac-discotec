@@ -34,7 +34,7 @@ export async function onRequest({ request, env }) {
   const action = url.searchParams.get('action');
   if (request.method === 'GET' && !action) {
     return new Response(page, { headers: { ...headers, 'content-type': 'text/html; charset=utf-8',
-      'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; img-src 'self'" } });
+      'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; img-src 'self'; style-src-elem 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com" } });
   }
   try {
     const period = seasonInfo(new Date(), env.MAC_SEASON_START_MONTH);
@@ -61,7 +61,7 @@ export async function onRequest({ request, env }) {
       const code = url.searchParams.get('code');
       if (!validCode(code)) return json({ error: 'Código inválido.' }, 400);
       const card = await db.prepare(`
-        SELECT COALESCE(SUM(1 + CASE WHEN e.kind = 'event' AND e.extras >= 3 THEN 1 ELSE 0 END), 0) AS stamps
+        SELECT COALESCE(COUNT(e.card_id) + SUM(CASE WHEN e.kind = 'event' AND e.extras >= 3 THEN 1 ELSE 0 END), 0) AS stamps
         FROM mac_stamp_cards c
         LEFT JOIN mac_stamp_entries e ON e.card_id = c.id AND e.season = ?
         WHERE c.code = ? GROUP BY c.id
@@ -106,29 +106,53 @@ export async function onRequest({ request, env }) {
 const page = `<!doctype html>
 <html lang="es-UY"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sellos de Descuentos | MAC Discoteque</title><meta name="description" content="Sumá sellos con MAC Discoteque y disfrutá un 5% fijo en cada servicio extra."><meta property="og:title" content="Sellos de Descuentos | MAC Discoteque"><meta property="og:description" content="Sumá sellos y disfrutá un 5% fijo en cada servicio extra.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#110e19;color:#fff;font:17px system-ui}
-main{max-width:670px;margin:auto;padding:30px 20px 60px}a{color:#dfb8ff}
-h1{font-size:clamp(2.8rem,10vw,5rem);line-height:1;margin:24px 0 12px}
-section,details{margin:20px 0;padding:22px;background:#211832;border:1px solid #4a3960;border-radius:16px}
-h2{margin-top:0}li{margin:8px 0}label{display:block;margin:12px 0}
-input,select,button{width:100%;padding:12px;border-radius:8px;font:inherit;margin-top:5px}
-input,select{background:#120e1d;color:#fff;border:1px solid #80669a}
-button{border:0;background:#dfb8ff;color:#211832;font-weight:700;cursor:pointer}
-output{display:block;margin-top:12px;overflow-wrap:anywhere}summary{cursor:pointer}
-.promo{background:radial-gradient(ellipse at 100% 0%,#812584 0,transparent 65%),radial-gradient(ellipse at 0% 100%,#853725 0,transparent 60%),#241132;border-color:#a54e7a}
-.promo h1{margin:12px 0}.promo strong{color:#ffdc95}.actions{display:flex;gap:10px;flex-wrap:wrap}
-.actions button{width:auto;padding:10px 15px;background:#31143e;color:white;border:1px solid #e48abb}
-.actions button[aria-pressed=true]{background:#ab2268;border-color:#ffadd4}
+*{box-sizing:border-box}
+label{display:block;margin:12px 0}
+input,select{width:100%;padding:12px;border-radius:8px;font:inherit;margin-top:5px;border:1px solid}
+button{font:inherit;cursor:pointer}
+output{display:block;margin-top:12px;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:800}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+:root{color-scheme:dark;--bg:#070a12;--panel:#0e1425;--text:#f6f8ff;--muted:#aab6cf;--cyan:#19d9e8;--blue:#3978ff;--violet:#8e4cff;--pink:#ed39c9;--line:rgba(255,255,255,.13)}
+body{background:var(--bg);color:var(--text);font:16px/1.55 Manrope,system-ui,sans-serif}
+header{border-bottom:1px solid var(--line);padding:18px max(20px,calc((100% - 1060px)/2))}
+header a{display:inline-block;color:var(--text);font:1.05rem 'Archivo Black',system-ui;text-decoration:none}
+header small{display:block;color:var(--cyan);font:800 .65rem Manrope,system-ui;letter-spacing:.18em}
+main{max-width:1100px;padding:24px 20px 64px}
+section,details{margin:0;padding:clamp(18px,4vw,32px);background:linear-gradient(145deg,#121b31,var(--panel));border:1px solid var(--line);border-radius:24px;min-width:0}
+h1,h2{font-family:'Archivo Black',system-ui;letter-spacing:-.045em}
+h1{font-size:clamp(2.35rem,6vw,4.8rem);text-transform:uppercase}
+h2{font-size:1.55rem;line-height:1.12}
+p,li{color:var(--muted)}
+.promo{background:radial-gradient(ellipse at 100% 0%,rgba(142,76,255,.32),transparent 65%),radial-gradient(ellipse at 0% 100%,rgba(57,120,255,.21),transparent 65%),#10172b;border-color:var(--line);margin-bottom:16px}
+.promo strong,.stamp strong{color:var(--cyan)}
+.layout{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}
+.stack{display:grid;gap:16px;min-width:0}
+.stamp{display:flex;align-items:center;gap:14px;padding:16px;margin:0 0 16px;border:1px solid rgba(25,217,232,.34);background:#0b1528;border-radius:16px}
+.stamp[hidden]{display:none}.stamp strong{font:2.6rem/1 'Archivo Black',system-ui}
+input,select{background:var(--bg);color:var(--text);border-color:#547093}
+button,.action-link{background:var(--cyan);color:var(--bg);border:1px solid transparent;border-radius:999px;min-height:46px;font-weight:800;padding:10px 18px}
+.action-link{display:inline-flex;align-items:center;text-decoration:none}
+button:disabled{opacity:.65;cursor:wait}
+.promo button,.promo a,.card-actions button{background:#15213a;color:var(--text);border-color:#576b8d;width:auto}
+.promo button[aria-pressed="true"]{background:#291c42;border-color:var(--pink);color:var(--text)}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+.card-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 20px}.card-actions[hidden]{display:none}
+.card-actions a{color:var(--bg)}output:empty{display:none}
+#admin{margin:16px 0}#cardLink a{color:var(--cyan)}
+@media(max-width:720px){.layout{grid-template-columns:1fr}}
 </style>
-<main><a href="/">Volver a MAC Discoteque</a><section class="promo"><h1>Sellos de Descuentos</h1><p><strong>5% de descuento</strong> en cada servicio extra durante la promoción anual.</p>
-<div class="actions"><button type="button" id="like" aria-pressed="false">♡ Me gusta</button><button type="button" id="share">Compartir enlace</button></div>
+<header><a href="/" aria-label="Volver a MAC Discoteque">MAC DISCOTEC<small>PRODUCCIONES</small></a></header>
+<main><section class="promo"><h1>Sellos de Descuentos</h1><p><strong>5% de descuento</strong> en cada servicio extra durante la promoción anual.</p>
+<div class="actions"><button type="button" id="like" aria-pressed="false">♡ Me gusta</button><button type="button" id="share">Compartir promoción</button><a class="action-link" id="promoWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">WhatsApp</a></div>
 <output id="socialResult" aria-live="polite"></output></section>
-<section><h2>Tu tarjeta</h2><form id="balance"><label>Código de tarjeta<input name="code" required maxlength="32" autocomplete="off"></label><button>Consultar sellos</button></form><output id="balanceResult" aria-live="polite"></output></section>
-<section><h2>Cómo sumás</h2><ul><li>Cada fiesta propia contratada suma 1 sello.</li><li>Cada referido que contrata suma 1 sello.</li><li>Tres o más extras en una misma fiesta suman 1 sello adicional.</li></ul></section>
+<div class="layout"><section id="card"><h2>Tu tarjeta</h2><div class="stamp" id="stamp" hidden><strong id="stampCount"></strong><span id="stampLabel"></span></div><p>Abrí el enlace que te envió MAC o ingresá tu código para consultar el saldo.</p><form id="balance"><label>Código de tarjeta<input name="code" required maxlength="32" autocomplete="off"></label><button>Consultar sellos</button></form><output id="balanceResult" aria-live="polite"></output></section>
+<div class="stack"><section><h2>Cómo sumás</h2><ul><li>Cada fiesta propia contratada suma 1 sello.</li><li>Cada referido que contrata suma 1 sello.</li><li>Tres o más extras en una misma fiesta suman 1 sello adicional.</li></ul></section>
 <section><h2>Calculá el descuento</h2><form id="discount"><label>Precio de un servicio extra (UYU)<input name="price" type="number" min="0" max="1000000" step="0.01" required></label><button>Calcular precio final</button></form><output id="discountResult" aria-live="polite"></output></section>
-<details id="admin" hidden><summary>Administración MAC</summary><label>Clave de administración<input id="key" type="password" autocomplete="off"></label>
-<button id="create" type="button">Crear tarjeta</button><output id="cardLink" aria-live="polite"></output>
+</div></div><details id="admin" hidden><summary>Administración MAC</summary><label>Clave de administración<input id="key" type="password" autocomplete="off"></label>
+<button id="create" type="button">Crear tarjeta</button><output id="cardLink" aria-live="polite"></output><div class="card-actions" id="cardActions" hidden><a class="action-link" id="cardWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Enviar tarjeta por WhatsApp</a><button type="button" id="copyCard">Copiar enlace de tarjeta</button></div>
 <form id="record"><label>Código de tarjeta<input name="code" required maxlength="32"></label>
 <label>Referencia de reserva<input name="booking" required maxlength="64" pattern="[A-Za-z0-9_\\-]+" title="Letras, números, guion o guion bajo"></label>
 <label>Motivo<select name="kind"><option value="event">Fiesta propia</option><option value="referral">Referido</option></select></label>
@@ -167,6 +191,18 @@ like.onclick = async () => {
 like.disabled = true;
 loadLikes().catch(error => { social.textContent = error.message; })
   .finally(() => { like.disabled = false; });
+const whatsapp = message => 'https://wa.me/?text=' + encodeURIComponent(message);
+const promoLink = location.origin + '/sellos-mac';
+el('promoWhatsapp').href = whatsapp('Conocé Sellos de Descuentos de MAC Discoteque y el 5% en extras: ' + promoLink);
+let cardUrl = '';
+el('copyCard').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(cardUrl);
+    el('copyCard').textContent = 'Enlace copiado';
+  } catch {
+    el('cardLink').querySelector('a').focus();
+  }
+};
 el('share').onclick = async () => {
   const link = location.origin + '/sellos-mac';
   try {
@@ -192,6 +228,7 @@ discount.onsubmit = event => {
 const record = el('record');
 const hash = new URLSearchParams(location.hash.slice(1));
 el('admin').hidden = !hash.has('admin');
+el('admin').open = hash.has('admin');
 record.elements.kind.onchange = () => {
   const extras = record.elements.extras;
   extras.disabled = record.elements.kind.value === 'referral';
@@ -217,21 +254,31 @@ async function run(button, output, work) {
 }
 balance.onsubmit = event => {
   event.preventDefault();
+  el('stamp').hidden = true;
   run(balance.querySelector('button'), el('balanceResult'), async output => {
     const result = await call('balance', { code: balance.elements.code.value.trim().toLowerCase() });
     const format = date => date.split('-').reverse().join('/');
-    output.textContent = result.stamps + (result.stamps === 1 ? ' sello' : ' sellos') +
-      ' · Período del ' + format(result.starts) + ' hasta antes del ' + format(result.endsBefore) + '.';
+    el('stampCount').textContent = result.stamps;
+    el('stampLabel').textContent = result.stamps === 1 ? 'sello acumulado' : 'sellos acumulados';
+    el('stamp').hidden = false;
+    output.textContent = 'Período del ' + format(result.starts) + ' hasta antes del ' + format(result.endsBefore) + '.';
   });
 };
-el('create').onclick = () => run(el('create'), el('cardLink'), async output => {
-  const { code, link } = await call('create', {});
-  const anchor = document.createElement('a');
-  anchor.href = link;
-  anchor.textContent = link;
-  output.replaceChildren(anchor);
-  record.elements.code.value = code;
-});
+el('create').onclick = () => {
+  el('cardActions').hidden = true;
+  return run(el('create'), el('cardLink'), async output => {
+    const { code, link } = await call('create', {});
+    const anchor = document.createElement('a');
+    anchor.href = link;
+    anchor.textContent = 'Abrir tarjeta del cliente';
+    cardUrl = link;
+    el('cardWhatsapp').href = whatsapp('¡Hola! Esta es tu tarjeta de Sellos MAC. Abrila para consultar tus sellos: ' + link);
+    el('copyCard').textContent = 'Copiar enlace de tarjeta';
+    el('cardActions').hidden = false;
+    output.replaceChildren(anchor);
+    record.elements.code.value = code;
+  });
+};
 record.onsubmit = event => {
   event.preventDefault();
   run(record.querySelector('button'), el('recordResult'), async output => {

@@ -143,11 +143,26 @@ button:disabled{opacity:.65;cursor:wait}
 .card-actions a{color:var(--bg)}output:empty{display:none}
 #admin{margin:16px 0}#cardLink a{color:var(--cyan)}
 @media(max-width:720px){.layout{grid-template-columns:1fr}}
+
+:root{--gold:#fac449;--muted:#c8cde3}
+body{background:radial-gradient(ellipse at 95% 20%,#27134e,transparent 48%),radial-gradient(ellipse at 5% 50%,#101f44,transparent 52%),#070a12}
+header{background:#090a14}header small,.promo strong,.stamp strong{color:var(--gold)}
+.promo{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.65fr);align-items:center;gap:24px;min-height:345px;background:linear-gradient(95deg,#080911 10%,rgba(10,9,23,.93) 42%,rgba(25,13,58,.52)),url('/hero-dj.webp') center/cover;border-color:#6d5164}
+.promo h1{max-width:670px}.promo .neon{display:block;color:var(--gold);background:linear-gradient(180deg,#ffdc72 14%,#ffac39 49%,#ed39c9 95%);background-clip:text;-webkit-text-fill-color:transparent}
+.promo p{max-width:490px;color:#f2edff}.promo .ticket-cta{background:linear-gradient(100deg,#ffe184,var(--gold));color:#130f12;border-color:transparent}
+.promo-orbit{justify-self:center;perspective:650px;padding:20px;color:#ffe18b}
+.promo-medal{width:clamp(138px,21vw,230px);aspect-ratio:1;display:grid;place-content:center;text-align:center;border:7px double #ffda73;border-radius:50%;background:radial-gradient(circle at 35% 23%,#4b2674,#1b123c 52%,#0b0b18 82%);box-shadow:0 8px 0 #8b5616,0 13px 0 #42270f,0 16px 48px #c92ba779,inset 0 0 22px #a76d44;transform:rotateY(-19deg) rotateZ(-10deg);animation:medal-float 6s ease-in-out infinite}
+.promo-medal strong{font:clamp(2.5rem,5.8vw,4.8rem)/1 'Archivo Black',system-ui;text-shadow:0 4px 0 #814714}.promo-medal span{font-weight:800;letter-spacing:.15em;font-size:.75rem}
+@keyframes medal-float{50%{transform:translateY(-10px) rotateY(13deg) rotateZ(-5deg)}}
+button,.action-link{background:var(--gold)}.stamp{border-color:#866438}.stamp:not([hidden]){animation:stamp-reveal .35s ease-out}
+@keyframes stamp-reveal{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+@media(max-width:650px){.promo{grid-template-columns:1fr;gap:8px;background-position:65% center}.promo-orbit{grid-row:1;padding:4px 0 10px;justify-self:start}}
+@media(prefers-reduced-motion:reduce){.promo-medal,.stamp:not([hidden]){animation:none}}
 </style>
 <header><a href="/" aria-label="Volver a MAC Discoteque">MAC DISCOTEC<small>PRODUCCIONES</small></a></header>
-<main><section class="promo"><h1>Sellos de Descuentos</h1><p><strong>5% de descuento</strong> en cada servicio extra durante la promoción anual.</p>
-<div class="actions"><button type="button" id="like" aria-pressed="false">♡ Me gusta</button><button type="button" id="share">Compartir promoción</button><a class="action-link" id="promoWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">WhatsApp</a></div>
-<output id="socialResult" aria-live="polite"></output></section>
+<main><section class="promo"><div><h1>Tu fiesta. <span class="neon">Tus sellos.</span></h1><p>Sumá sellos con tus fiestas y referidos. Durante la promo anual tenés <strong>5% de descuento en cada extra.</strong></p>
+<div class="actions"><a class="action-link ticket-cta" href="#card">Ver mi tarjeta</a><button type="button" id="like" aria-pressed="false">♡ Me gusta</button><button type="button" id="share">Compartir promoción</button><a class="action-link" id="promoWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">WhatsApp</a></div>
+<output id="socialResult" aria-live="polite"></output></div><div class="promo-orbit" aria-hidden="true"><div class="promo-medal"><strong>5%</strong><span>EN EXTRAS</span></div></div></section>
 <div class="layout"><section id="card"><h2>Tu tarjeta</h2><div class="stamp" id="stamp" hidden><strong id="stampCount"></strong><span id="stampLabel"></span></div><p>Abrí el enlace que te envió MAC o ingresá tu código para consultar el saldo.</p><form id="balance"><label>Código de tarjeta<input name="code" required maxlength="32" autocomplete="off"></label><button>Consultar sellos</button></form><output id="balanceResult" aria-live="polite"></output></section>
 <div class="stack"><section><h2>Cómo sumás</h2><ul><li>Cada fiesta propia contratada suma 1 sello.</li><li>Cada referido que contrata suma 1 sello.</li><li>Tres o más extras en una misma fiesta suman 1 sello adicional.</li></ul></section>
 <section><h2>Calculá el descuento</h2><form id="discount"><label>Precio de un servicio extra (UYU)<input name="price" type="number" min="0" max="1000000" step="0.01" required></label><button>Calcular precio final</button></form><output id="discountResult" aria-live="polite"></output></section>
@@ -227,6 +242,11 @@ discount.onsubmit = event => {
 };
 const record = el('record');
 const hash = new URLSearchParams(location.hash.slice(1));
+document.querySelector('.ticket-cta').addEventListener('click', event => {
+  event.preventDefault();
+  el('card').scrollIntoView();
+  balance.elements.code.focus({ preventScroll: true });
+});
 el('admin').hidden = !hash.has('admin');
 el('admin').open = hash.has('admin');
 record.elements.kind.onchange = () => {

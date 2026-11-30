@@ -159,11 +159,7 @@ h1{font-size:clamp(2.35rem,6vw,4.8rem);text-transform:uppercase}
 h2{font-size:1.55rem;line-height:1.12}
 p,li{color:var(--muted)}
 .promo{background:radial-gradient(ellipse at 100% 0%,rgba(142,76,255,.32),transparent 65%),radial-gradient(ellipse at 0% 100%,rgba(57,120,255,.21),transparent 65%),#10172b;border-color:var(--line);margin-bottom:16px}
-.promo strong,.stamp strong{color:var(--cyan)}
-.layout{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}
-.stack{display:grid;gap:16px;min-width:0}
-.stamp{display:flex;align-items:center;gap:14px;padding:16px;margin:0 0 16px;border:1px solid rgba(25,217,232,.34);background:#0b1528;border-radius:16px}
-.stamp[hidden]{display:none}.stamp strong{font:2.6rem/1 'Archivo Black',system-ui}
+.promo strong{color:var(--cyan)}
 input,select{background:var(--bg);color:var(--text);border-color:#547093}
 button,.action-link{background:var(--cyan);color:var(--bg);border:1px solid transparent;border-radius:999px;min-height:46px;font-weight:800;padding:10px 18px}
 .action-link{display:inline-flex;align-items:center;text-decoration:none}
@@ -174,11 +170,10 @@ button:disabled{opacity:.65;cursor:wait}
 .card-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 20px}.card-actions[hidden]{display:none}
 .card-actions a{color:var(--bg)}output:empty{display:none}
 #admin{margin:16px 0}#cardLink a{color:var(--cyan)}
-@media(max-width:720px){.layout{grid-template-columns:1fr}}
 
 :root{--gold:#fac449;--muted:#c8cde3}
 body{background:radial-gradient(ellipse at 95% 20%,#27134e,transparent 48%),radial-gradient(ellipse at 5% 50%,#101f44,transparent 52%),#070a12}
-header{background:#090a14}header small,.promo strong,.stamp strong{color:var(--gold)}
+header{background:#090a14}header small,.promo strong{color:var(--gold)}
 .promo{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.65fr);align-items:center;gap:24px;min-height:345px;background:linear-gradient(95deg,#080911 10%,rgba(10,9,23,.93) 42%,rgba(25,13,58,.52)),url('/hero-dj.webp') center/cover;border-color:#6d5164}
 .promo h1{max-width:670px}.promo .neon{display:block;color:var(--gold);background:linear-gradient(180deg,#ffdc72 14%,#ffac39 49%,#ed39c9 95%);background-clip:text;-webkit-text-fill-color:transparent}
 .promo p{max-width:490px;color:#f2edff}.promo .ticket-cta{background:linear-gradient(100deg,#ffe184,var(--gold));color:#130f12;border-color:transparent}
@@ -186,7 +181,7 @@ header{background:#090a14}header small,.promo strong,.stamp strong{color:var(--g
 .promo-medal{width:clamp(138px,21vw,230px);aspect-ratio:1;display:grid;place-content:center;text-align:center;border:7px double #ffda73;border-radius:50%;background:radial-gradient(circle at 35% 23%,#4b2674,#1b123c 52%,#0b0b18 82%);box-shadow:0 8px 0 #8b5616,0 13px 0 #42270f,0 16px 48px #c92ba779,inset 0 0 22px #a76d44;transform:rotateY(-19deg) rotateZ(-10deg);animation:medal-float 6s ease-in-out infinite}
 .promo-medal strong{font:clamp(2.5rem,5.8vw,4.8rem)/1 'Archivo Black',system-ui;text-shadow:0 4px 0 #814714}.promo-medal span{font-weight:800;letter-spacing:.15em;font-size:.75rem}
 @keyframes medal-float{50%{transform:translateY(-10px) rotateY(13deg) rotateZ(-5deg)}}
-button,.action-link{background:var(--gold)}.stamp{border-color:#866438}.stamp:not([hidden]){animation:stamp-reveal .35s ease-out}
+button,.action-link{background:var(--gold)}
 @keyframes stamp-reveal{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 @media(max-width:650px){.promo{grid-template-columns:1fr;gap:8px;background-position:65% center}.promo-orbit{grid-row:1;padding:4px 0 10px;justify-self:start}}
 @media(prefers-reduced-motion:reduce){.promo-medal,.stamp:not([hidden]){animation:none}}
@@ -198,7 +193,6 @@ button,.action-link{background:var(--gold)}.stamp{border-color:#866438}.stamp:no
 .game-option::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0b0a18 5%,rgba(10,7,26,.22));z-index:-1}
 .game-option.is-stamped{border-color:var(--gold);animation:stamp-reveal .35s ease-out}
 .game-option.is-stamped span{color:var(--gold)}
-#pending-stamps{color:var(--gold);font-weight:800}
 textarea{display:block;width:100%;min-height:90px;padding:10px;margin-top:5px;border:1px solid #547093;border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
 .chat-log{max-height:320px;overflow:auto}.chat-log p{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:10px;background:#18223b;padding:8px 12px;margin:6px 0}
 #refresh-client{margin-top:10px}#admin h2{margin-top:30px}
@@ -226,7 +220,6 @@ main{max-width:1700px}
 .champion img{border-radius:50%;object-fit:cover;border:2px solid #ffefac}
 .champion span{position:absolute;right:8px;bottom:3px}
 .champion.is-confirmed{animation:stamp-reveal .45s ease-out;filter:brightness(1.16)}
-.board-link{display:inline-block;margin-top:8px;color:#ffe59a;font-weight:800}
 @media(max-width:1080px){.promo-layout{grid-template-columns:minmax(0,1fr) minmax(275px,310px)}.promo-layout .promo{grid-template-columns:1fr}.promo-layout .promo-orbit{display:none}}
 @media(max-width:760px){.promo-layout{grid-template-columns:1fr}.stamp-board{margin-bottom:0}}
 @media(prefers-reduced-motion:reduce){.champion.is-confirmed{animation:none}}
@@ -234,20 +227,17 @@ main{max-width:1700px}
 <header><a href="/" aria-label="Volver a MAC Discoteque">MAC DISCOTEC<small>PRODUCCIONES</small></a></header>
 <main><div class="promo-layout"><section class="promo"><div><h1>Tu fiesta. <span class="neon">Tus sellos.</span></h1><p>Sumá sellos con tus fiestas y referidos. Durante la promo anual tenés <strong>5% de descuento en cada extra.</strong></p>
 <div class="actions"><a class="action-link ticket-cta" href="#game">Empezá a jugar</a><button type="button" id="like" aria-pressed="false">♡ Me gusta</button><button type="button" id="share">Compartir promoción</button><a class="action-link" id="promoWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">WhatsApp</a></div>
-<output id="socialResult" aria-live="polite"></output></div><div class="promo-orbit" aria-hidden="true"><div class="promo-medal"><strong>5%</strong><span>EN EXTRAS</span></div></div></section><aside class="stamp-board" aria-labelledby="board-title">
+<output id="socialResult" aria-live="polite"></output></div><div class="promo-orbit" aria-hidden="true"><div class="promo-medal"><strong>5%</strong><span>EN EXTRAS</span></div></div></section><aside class="stamp-board" aria-labelledby="board-title" tabindex="-1">
 <h2 id="board-title">Tus 10 sellos</h2>
-<p id="board-progress" aria-live="polite">Consultá tu tarjeta para ver tu progreso.</p>
+<p id="board-progress" aria-live="polite">Abrí el enlace que te envió MAC para ver tus sellos confirmados.</p>
 <div class="stamp-tier"><h3>Plata</h3><div class="stamp-slots"><div class="stamp-slot silver" data-slot="1" aria-label="Sello 1 de Plata, sin confirmar">1</div><div class="stamp-slot silver" data-slot="2" aria-label="Sello 2 de Plata, sin confirmar">2</div><div class="stamp-slot silver" data-slot="3" aria-label="Sello 3 de Plata, sin confirmar">3</div></div></div>
 <div class="stamp-tier"><h3>Bronce</h3><div class="stamp-slots"><div class="stamp-slot bronze" data-slot="4" aria-label="Sello 4 de Bronce, sin confirmar">4</div><div class="stamp-slot bronze" data-slot="5" aria-label="Sello 5 de Bronce, sin confirmar">5</div><div class="stamp-slot bronze" data-slot="6" aria-label="Sello 6 de Bronce, sin confirmar">6</div></div></div>
 <div class="stamp-tier"><h3>Oro</h3><div class="stamp-slots"><div class="stamp-slot gold" data-slot="7" aria-label="Sello 7 de Oro, sin confirmar">7</div><div class="stamp-slot gold" data-slot="8" aria-label="Sello 8 de Oro, sin confirmar">8</div><div class="stamp-slot gold" data-slot="9" aria-label="Sello 9 de Oro, sin confirmar">9</div></div></div>
 <div class="stamp-tier stamp-final"><h3>Sello máximo</h3><div class="stamp-slot champion" data-slot="10" aria-label="Sello 10, máximo MAC, sin confirmar"><img src="/mac-discotec-logo.jpg" alt="Logo oficial de MAC Discoteque" width="62" height="62"><span aria-hidden="true">10</span></div></div>
-<a class="board-link" href="#card">Consultar mis sellos ↓</a>
 </aside></div>
-<section id="game" aria-labelledby="game-title"><h2 id="game-title">¿Cuántos descuentos podés usar?</h2><p>Elegí qué querés hacer. Tenés un 5% en cada extra y podés sumar sellos con tus fiestas y referidos.</p><div class="game-grid"><button type="button" class="game-option" data-message="Hola, quiero organizar una fiesta con MAC." data-stamp="true"><img src="/hero-dj.webp" alt="" loading="lazy"><span>Hacer una fiesta</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo registrar un referido." data-stamp="true"><img src="/service-dj.webp" alt="" loading="lazy"><span>Quiero pasar un referido</span></button><button type="button" class="game-option" data-message="Hola, ya hice una fiesta con MAC y quiero consultar por mis sellos." data-stamp="true"><img src="/service-lighting.webp" alt="" loading="lazy"><span>Yo ya hice una fiesta con ustedes</span></button><button type="button" class="game-option" data-message="Hola, quiero pedir un presupuesto."><img src="/service-setup.webp" alt="" loading="lazy"><span>Pedir presupuesto</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar disponibilidad para una fecha."><img src="/service-screen.webp" alt="" loading="lazy"><span>Consultar una fecha</span></button><button type="button" class="game-option" data-message="Hola, quiero ayuda para elegir los extras de mi fiesta."><img src="/service-sound.webp" alt="" loading="lazy"><span>Elegir mis extras</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo usar el 5% en extras."><img src="/service-lighting.webp" alt="" loading="lazy"><span>Consultar mi 5%</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar mi saldo de sellos."><img src="/service-screen.webp" alt="" loading="lazy"><span>Ver mis sellos</span></button><button type="button" class="game-option" data-message="Hola, quiero hablar con el equipo de MAC."><img src="/service-microphones.webp" alt="" loading="lazy"><span>Hablar con MAC</span></button></div></section>
-<section id="client-chat" hidden><h2>Chat con MAC</h2><p>Dejanos tu consulta acá. Volvé desde este navegador para ver nuestra respuesta.</p><div id="client-messages" class="chat-log"></div><form id="client-form"><label>Tu mensaje<textarea name="message" maxlength="600" required></textarea></label><button>Enviar a MAC</button></form><button type="button" id="refresh-client">Ver respuestas</button><output id="client-status" aria-live="polite"></output></section><div class="layout"><section id="card"><h2>Tu tarjeta de sellos</h2><p id="pending-stamps" aria-live="polite" hidden></p><div class="stamp" id="stamp" hidden><strong id="stampCount"></strong><span id="stampLabel"></span></div><p>Abrí el enlace que te envió MAC o ingresá tu código para consultar el saldo.</p><form id="balance"><label>Código de tarjeta<input name="code" required maxlength="32" autocomplete="off"></label><button>Consultar sellos</button></form><output id="balanceResult" aria-live="polite"></output></section>
-<div class="stack"><section><h2>Cómo sumás</h2><ul><li>Cada fiesta propia contratada suma 1 sello.</li><li>Cada referido que contrata suma 1 sello.</li><li>Tres o más extras en una misma fiesta suman 1 sello adicional.</li></ul></section>
-<section><h2>Calculá el descuento</h2><form id="discount"><label>Precio de un servicio extra (UYU)<input name="price" type="number" min="0" max="1000000" step="0.01" required></label><button>Calcular precio final</button></form><output id="discountResult" aria-live="polite"></output></section>
-</div></div><details id="admin" hidden><summary>Administración MAC</summary><label>Clave de administración<input id="key" type="password" autocomplete="off"></label>
+<section id="game" aria-labelledby="game-title"><h2 id="game-title">¿Cuántos descuentos podés usar?</h2><p>Elegí qué querés hacer. Tenés un 5% en cada extra y podés sumar sellos con tus fiestas y referidos.</p><div class="game-grid"><button type="button" class="game-option" data-message="Hola, quiero organizar una fiesta con MAC." data-stamp="true"><img src="/hero-dj.webp" alt="" loading="lazy"><span>Hacer una fiesta</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo registrar un referido." data-stamp="true"><img src="/service-dj.webp" alt="" loading="lazy"><span>Quiero pasar un referido</span></button><button type="button" class="game-option" data-message="Hola, ya hice una fiesta con MAC y quiero consultar por mis sellos." data-stamp="true"><img src="/service-lighting.webp" alt="" loading="lazy"><span>Yo ya hice una fiesta con ustedes</span></button><button type="button" class="game-option" data-message="Hola, quiero pedir un presupuesto."><img src="/service-setup.webp" alt="" loading="lazy"><span>Pedir presupuesto</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar disponibilidad para una fecha."><img src="/service-screen.webp" alt="" loading="lazy"><span>Consultar una fecha</span></button><button type="button" class="game-option" data-message="Hola, quiero ayuda para elegir los extras de mi fiesta."><img src="/service-sound.webp" alt="" loading="lazy"><span>Elegir mis extras</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo usar el 5% en extras."><img src="/service-lighting.webp" alt="" loading="lazy"><span>Consultar mi 5%</span></button><button type="button" class="game-option" data-show-stamps><img src="/service-screen.webp" alt="" loading="lazy"><span>Ver mis sellos</span></button><button type="button" class="game-option" data-message="Hola, quiero hablar con el equipo de MAC."><img src="/service-microphones.webp" alt="" loading="lazy"><span>Hablar con MAC</span></button></div></section>
+<section id="client-chat" hidden><h2>Chat con MAC</h2><p>Dejanos tu consulta acá. Volvé desde este navegador para ver nuestra respuesta.</p><div id="client-messages" class="chat-log"></div><form id="client-form"><label>Tu mensaje<textarea name="message" maxlength="600" required></textarea></label><button>Enviar a MAC</button></form><button type="button" id="refresh-client">Ver respuestas</button><output id="client-status" aria-live="polite"></output></section>
+<details id="admin" hidden><summary>Administración MAC</summary><label>Clave de administración<input id="key" type="password" autocomplete="off"></label>
 <button id="create" type="button">Crear tarjeta</button><output id="cardLink" aria-live="polite"></output><div class="card-actions" id="cardActions" hidden><a class="action-link" id="cardWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Enviar tarjeta por WhatsApp</a><button type="button" id="copyCard">Copiar enlace de tarjeta</button></div>
 <form id="record"><label>Código de tarjeta<input name="code" required maxlength="32"></label>
 <label>Referencia de reserva<input name="booking" required maxlength="64" pattern="[A-Za-z0-9_\\-]+" title="Letras, números, guion o guion bajo"></label>
@@ -311,7 +301,6 @@ el('share').onclick = async () => {
     if (error.name !== 'AbortError') social.textContent = link;
   }
 };
-const balance = el('balance');
 const stampSlots = [...document.querySelectorAll('[data-slot]')];
 let confirmedStamps = null;
 const pending = new Set();
@@ -324,19 +313,10 @@ function updateBoard(provisional = 0) {
     slot.classList.toggle('is-pending', state === 'por confirmar');
     slot.setAttribute('aria-label', 'Sello ' + (index + 1) + ' · ' + tier + ' · ' + state);
   });
-  const progress = confirmedStamps === null ? 'Consultá tu tarjeta para ver tu progreso.' :
+  const progress = confirmedStamps === null ? 'Abrí el enlace que te envió MAC para ver tus sellos confirmados.' :
     Math.min(confirmed, 10) + ' de 10 sellos confirmados' + (confirmed >= 10 ? ' · ¡Sello máximo alcanzado!' : '.');
   el('board-progress').textContent = progress + (provisional ? ' ' + provisional + ' por confirmar.' : '');
 }
-const discount = el('discount');
-discount.onsubmit = event => {
-  event.preventDefault();
-  const cents = Math.round(Number(discount.elements.price.value) * 100);
-  const saved = Math.round(cents / 20);
-  const money = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' });
-  el('discountResult').textContent = 'Descuento: ' + money.format(saved / 100) +
-    ' · Precio final: ' + money.format((cents - saved) / 100);
-};
 const record = el('record');
 const hash = new URLSearchParams(location.hash.slice(1));
 document.querySelector('.ticket-cta').addEventListener('click', event => {
@@ -369,22 +349,6 @@ async function run(button, output, work) {
   try { await work(output); } catch (error) { output.textContent = error.message; }
   finally { button.disabled = false; }
 }
-balance.onsubmit = event => {
-  event.preventDefault();
-  el('stamp').hidden = true;
-  confirmedStamps = null;
-  updateBoard(pending.size);
-  run(balance.querySelector('button'), el('balanceResult'), async output => {
-    const result = await call('balance', { code: balance.elements.code.value.trim().toLowerCase() });
-    const format = date => date.split('-').reverse().join('/');
-    confirmedStamps = result.stamps;
-    updateBoard(pending.size);
-    el('stampCount').textContent = result.stamps;
-    el('stampLabel').textContent = result.stamps === 1 ? 'sello acumulado' : 'sellos acumulados';
-    el('stamp').hidden = false;
-    output.textContent = 'Período del ' + format(result.starts) + ' hasta antes del ' + format(result.endsBefore) + '.';
-  });
-};
 el('create').onclick = () => {
   el('cardActions').hidden = true;
   return run(el('create'), el('cardLink'), async output => {
@@ -409,9 +373,14 @@ record.onsubmit = event => {
     output.textContent = added + (added === 1 ? ' sello registrado.' : ' sellos registrados.');
   });
 };
-if (hash.has('tarjeta')) {
-  balance.elements.code.value = hash.get('tarjeta');
-  if (balance.reportValidity()) balance.requestSubmit();
+const cardCode = hash.get('tarjeta')?.trim().toLowerCase();
+if (cardCode && /^[a-f0-9]{32}$/.test(cardCode)) {
+  call('balance', { code: cardCode }).then(result => {
+    confirmedStamps = result.stamps;
+    updateBoard(pending.size);
+  }).catch(error => {
+    el('board-progress').textContent = error.message;
+  });
 }
 
 const clientChat = el('client-chat');
@@ -453,10 +422,11 @@ function showMessages(id, messages) {
   container.scrollTop = container.scrollHeight;
 }
 
-options.forEach((option, index) => option.onclick = () => {
-  if (index === 7) {
-    el('card').scrollIntoView();
-    balance.elements.code.focus({preventScroll:true});
+options.forEach(option => option.onclick = () => {
+  if (option.hasAttribute('data-show-stamps')) {
+    const board = document.querySelector('.stamp-board');
+    board.scrollIntoView();
+    board.focus({ preventScroll: true });
     return;
   }
   if (option.dataset.stamp && !pending.has(option)) {
@@ -464,9 +434,6 @@ options.forEach((option, index) => option.onclick = () => {
     updateBoard(pending.size);
     option.classList.add('is-stamped');
     option.querySelector('span').textContent += ' · Sello por confirmar';
-    const counter = el('pending-stamps');
-    counter.hidden = false;
-    counter.textContent = pending.size + (pending.size === 1 ? ' sello por confirmar' : ' sellos por confirmar');
   }
   clientChat.hidden = false;
   browserThread();

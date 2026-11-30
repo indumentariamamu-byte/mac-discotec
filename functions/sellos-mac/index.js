@@ -245,11 +245,12 @@ main{max-width:1700px}
 <div class="stamp-tier"><h3>Bronce</h3><div class="stamp-slots"><div class="stamp-slot bronze" data-slot="4" aria-label="Sello 4 de Bronce, sin confirmar">4</div><div class="stamp-slot bronze" data-slot="5" aria-label="Sello 5 de Bronce, sin confirmar">5</div><div class="stamp-slot bronze" data-slot="6" aria-label="Sello 6 de Bronce, sin confirmar">6</div></div></div>
 <div class="stamp-tier"><h3>Oro</h3><div class="stamp-slots"><div class="stamp-slot gold" data-slot="7" aria-label="Sello 7 de Oro, sin confirmar">7</div><div class="stamp-slot gold" data-slot="8" aria-label="Sello 8 de Oro, sin confirmar">8</div><div class="stamp-slot gold" data-slot="9" aria-label="Sello 9 de Oro, sin confirmar">9</div></div></div>
 <div class="stamp-tier stamp-final"><h3>Sello máximo</h3><div class="stamp-slot champion" data-slot="10" aria-label="Sello 10, máximo MAC, sin confirmar"><img src="/mac-discotec-logo.jpg" alt="Logo oficial de MAC Discoteque" width="62" height="62"><span aria-hidden="true">10</span></div></div>
-<form id="instagram-reward" hidden>
-<label>Tu Usuario de instagram<input name="customer" type="text" maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-<p>En Instagram, tocá <strong>Seguir</strong> en <strong>@djmario3582</strong>. Después volvé acá y confirmalo para recibir tu sello de plata.</p>
+<form id="instagram-reward">
+<h3>Seguí a MAC y ganá un sello de plata</h3>
+<label>Tu usuario de Instagram<input name="customer" type="text" maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+<p>Entrá a Instagram y tocá <strong>Seguir</strong> en <strong>@djmario3582</strong>. Volvé acá, ingresá tu usuario y confirmá que seguís la cuenta.</p>
 <a class="action-link" id="open-instagram" href="https://www.instagram.com/djmario3582/" target="_blank" rel="noopener noreferrer">Abrir Instagram</a>
-<div id="instagram-confirmation" hidden>
+<div id="instagram-confirmation">
 <label><input id="instagram-followed" type="checkbox"> Ya sigo a @djmario3582 en Instagram</label>
 <button id="claim-instagram-stamp" type="button" disabled>Recibir mi sello de plata</button>
 </div>
@@ -279,18 +280,15 @@ followConfirmed.onchange = () => { claimStamp.disabled = !followConfirmed.checke
 let rewardName = '';
 const instagramAttemptKey = 'mac-instagram-attempt';
 const customer = rewardForm.elements.customer;
-const confirmation = el('instagram-confirmation');
 try {
   rewardName = localStorage.getItem('mac-instagram-stamp') || '';
   const attempt = localStorage.getItem(instagramAttemptKey);
-  if (attempt && !rewardName) {
-    customer.value = attempt;
-    rewardForm.hidden = false;
-    confirmation.hidden = false;
-  }
+  if (attempt && !rewardName) customer.value = attempt;
 } catch {}
 
 function showReward() {
+  rewardForm.hidden = true;
+  el('return-instagram').hidden = false;
   rewardMessage.textContent = '¡' + rewardName + ', sumaste un sello de plata!';
 }
 
@@ -340,39 +338,31 @@ function celebrateStamp() {
 
 like.onclick = () => {
   if (rewardName) {
-    el('return-instagram').hidden = false;
     showReward();
     el('return-instagram').focus();
     return;
   }
-  rewardForm.hidden = false;
   customer.focus();
 };
 
 rewardForm.onsubmit = event => {
   event.preventDefault();
-  el('open-instagram').click();
+  if (!claimStamp.disabled) claimStamp.click();
 };
 
-el('open-instagram').onclick = event => {
+el('open-instagram').onclick = () => {
   const name = customer.value.trim();
-  if (!name || rewardName) {
-    event.preventDefault();
-    customer.focus();
-    customer.reportValidity();
-    return;
+  if (name) {
+    try { localStorage.setItem(instagramAttemptKey, name); } catch {}
   }
-  try { localStorage.setItem(instagramAttemptKey, name); } catch {}
-  confirmation.hidden = false;
-  followConfirmed.focus();
 };
 
 claimStamp.onclick = () => {
-  if (!followConfirmed.checked || el('instagram-confirmation').hidden) return;
-  const customer = rewardForm.elements.customer;
+  if (!followConfirmed.checked) return;
   const name = customer.value.trim();
   if (!name || rewardName) {
     customer.focus();
+    customer.reportValidity();
     return;
   }
   rewardName = name;
@@ -380,7 +370,6 @@ claimStamp.onclick = () => {
     localStorage.setItem('mac-instagram-stamp', rewardName);
     localStorage.removeItem(instagramAttemptKey);
   } catch {}
-  rewardForm.hidden = true;
   showReward();
   updateBoard(pending.size);
   const board = document.querySelector('.stamp-board');

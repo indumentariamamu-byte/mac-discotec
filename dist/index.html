@@ -215,14 +215,20 @@
         #extras .extras-reward{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px;padding:20px;border:1px solid rgba(25,217,232,.35);border-radius:22px;background:linear-gradient(105deg,#102334,#211838)}
         #extras .extras-reward p{margin:4px 0;color:var(--muted)}
         #extras .extras-footer{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:20px}
-        #extras .extras-progress{color:var(--cyan);font-weight:800}
+        #extras .extras-progress{color:#fac449;font-weight:800}
+        #extras .extras-reward{background:linear-gradient(100deg,rgba(8,9,20,.96),rgba(31,15,67,.78)),url('hero-dj.webp') center/cover;border-color:#8f6546;padding:clamp(20px,4vw,34px)}
+        #extras .extras-reward strong{color:#fac449}
+        #extras .extras-title-accent{display:block;color:#fac449;background:linear-gradient(180deg,#ffe184,#ffac39 52%,#ed39c9);background-clip:text;-webkit-text-fill-color:transparent}
+        #extras .extras-progress.bonus{animation:extras-pop .42s ease-out}
+        @keyframes extras-pop{50%{transform:scale(1.045);text-shadow:0 0 18px #ffbc56}}
+        @media(prefers-reduced-motion:reduce){#extras .extras-progress.bonus{animation:none}}
         #extras :focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
         @media(max-width:900px){#extras .extras-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:560px){#extras .extras-grid{grid-template-columns:1fr}}
       </style>
       <div class="wrap">
-        <div class="section-head"><div><h2 id="extras-title">Elegí los extras de tu fiesta</h2></div><p>Marcá los servicios que te interesan y agregalos a tu consulta de presupuesto.</p></div>
-        <div class="extras-reward"><div><h3>Sellos de Descuentos</h3><p>Tenés 5% de descuento en cada extra durante la promoción anual. Si contratás 3 o más extras en una misma fiesta, sumás 1 sello adicional.</p></div><a class="btn btn-secondary" href="/sellos-mac">Ver mi tarjeta de sellos</a></div>
+        <div class="section-head"><div><h2 id="extras-title">Elegí tus extras. <span class="extras-title-accent">Sumá sellos.</span></h2></div><p>Marcá los servicios que te interesan y agregalos a tu consulta de presupuesto.</p></div>
+        <div class="extras-reward"><div><h3>Sellos de Descuentos</h3><p>Tenés <strong>5% de descuento</strong> en cada extra durante la promoción anual. Si contratás 3 o más extras en una misma fiesta, sumás 1 sello adicional.</p></div><a class="btn btn-secondary" href="/sellos-mac">Ver mi tarjeta de sellos</a></div>
         <div class="extras-grid">
         <article class="extra-category"><h3>Impacto visual</h3><ul><li><label><input type="checkbox" name="mac-extra" value="Fuegos fríos"><span>Fuegos fríos</span></label></li><li><label><input type="checkbox" name="mac-extra" value="Pista LED"><span>Pista LED</span></label></li><li><label><input type="checkbox" name="mac-extra" value="Robot LED"><span>Robot LED</span></label></li><li><label><input type="checkbox" name="mac-extra" value="Pantalla LED"><span>Pantalla LED</span></label></li><li><label><input type="checkbox" name="mac-extra" value="Cotillón flúor, luminoso o carioca"><span>Cotillón flúor, luminoso o carioca</span></label></li></ul></article>
         <article class="extra-category"><h3>Fotos y recuerdos</h3><ul><li><label><input type="checkbox" name="mac-extra" value="Fotografía y filmación"><span>Fotografía y filmación</span></label></li><li><label><input type="checkbox" name="mac-extra" value="Pista 360"><span>Pista 360</span></label></li><li><label><input type="checkbox" name="mac-extra" value="Cabina de fotos"><span>Cabina de fotos</span></label></li><li><label><input type="checkbox" name="mac-extra" value="Espejo mágico"><span>Espejo mágico</span></label></li><li><label><input type="checkbox" name="mac-extra" value="Teléfono rojo"><span>Teléfono rojo</span></label></li><li><label><input type="checkbox" name="mac-extra" value="Souvenirs"><span>Souvenirs</span></label></li></ul></article>
@@ -264,7 +270,9 @@
       const count = selectedExtras().length;
       const label = count === 1 ? '1 extra elegido' : count + ' extras elegidos';
       const reward = count >= 3 ? ' · Sumás 1 sello adicional si los contratás' : '';
-      document.getElementById('extrasProgress').textContent = label + reward;
+      const progress = document.getElementById('extrasProgress');
+      progress.textContent = label + reward;
+      progress.classList.toggle('bonus', count >= 3);
     };
     extraOptions.forEach(option => option.addEventListener('change', updateExtras));
     updateExtras();

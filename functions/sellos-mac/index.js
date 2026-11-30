@@ -64,7 +64,9 @@ export async function onRequest({ request, env }) {
   const url = new URL(request.url);
   const action = url.searchParams.get('action');
   if (request.method === 'GET' && !action) {
-    return new Response(page, { headers: { ...headers, 'content-type': 'text/html; charset=utf-8',
+    const profile = typeof env.MAC_INSTAGRAM_PROFILE === 'string' &&
+      /^[A-Za-z0-9._]{1,30}$/.test(env.MAC_INSTAGRAM_PROFILE) ? env.MAC_INSTAGRAM_PROFILE : '';
+    return new Response(page.replace('MAC_INSTAGRAM_URL', profile ? 'https://www.instagram.com/' + profile + '/' : ''), { headers: { ...headers, 'content-type': 'text/html; charset=utf-8',
       'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; img-src 'self'; style-src-elem 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com" } });
   }
   try {
@@ -215,6 +217,13 @@ main{max-width:1700px}
 .stamp-slot.is-confirmed,.stamp-slot.is-pending{opacity:1}
 .stamp-slot.is-confirmed{outline:2px solid #fff4d0;outline-offset:2px}
 .stamp-slot.is-pending{border-style:dashed}
+.stamp-board{position:relative}
+#instagram-reward{margin-top:16px;padding-top:14px;border-top:1px solid #8f6593}
+#instagram-reward button{margin-top:10px}
+#stamp-reward{display:block;margin-top:10px;color:#ffe79b;font-weight:800}
+#stamp-reward:empty{display:none}
+.stamp-sparks{pointer-events:none;position:absolute;inset:0;overflow:hidden;border-radius:inherit}
+.stamp-sparks i{position:absolute;width:5px;height:5px;border-radius:50%;box-shadow:0 0 7px currentColor;background:currentColor}
 .stamp-final{grid-template-columns:1fr 1fr;padding-top:10px;border-top:1px solid #ffffff30}
 .stamp-slot.champion{position:relative;min-height:76px;opacity:1;background:linear-gradient(115deg,#d87f14,#ffe587 36%,#fff9d8 50%,#f4b324 61%,#fdd766);border-width:3px}
 .champion img{border-radius:50%;object-fit:cover;border:2px solid #ffefac}
@@ -226,7 +235,7 @@ main{max-width:1700px}
 </style>
 <header><a href="/" aria-label="Volver a MAC Discoteque">MAC DISCOTEC<small>PRODUCCIONES</small></a></header>
 <main><div class="promo-layout"><section class="promo"><div><h1>Tu fiesta. <span class="neon">Tus sellos.</span></h1><p>Sumá sellos con tus fiestas y referidos. Durante la promo anual tenés <strong>5% de descuento en cada extra.</strong></p>
-<div class="actions"><a class="action-link ticket-cta" href="#game">Empezá a jugar</a><button type="button" id="like" aria-pressed="false">♡ Me gusta</button><button type="button" id="share">Compartir promoción</button><a class="action-link" id="promoWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">WhatsApp</a></div>
+<div class="actions"><a class="action-link ticket-cta" href="#game">Empezá a jugar</a><button type="button" id="like">♡ Me gusta</button><button type="button" id="share">Compartir promoción</button><a class="action-link" id="promoWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">WhatsApp</a></div>
 <output id="socialResult" aria-live="polite"></output></div><div class="promo-orbit" aria-hidden="true"><div class="promo-medal"><strong>5%</strong><span>EN EXTRAS</span></div></div></section><aside class="stamp-board" aria-labelledby="board-title" tabindex="-1">
 <h2 id="board-title">Tus 10 sellos</h2>
 <p id="board-progress" aria-live="polite">Abrí el enlace que te envió MAC para ver tus sellos confirmados.</p>
@@ -234,6 +243,14 @@ main{max-width:1700px}
 <div class="stamp-tier"><h3>Bronce</h3><div class="stamp-slots"><div class="stamp-slot bronze" data-slot="4" aria-label="Sello 4 de Bronce, sin confirmar">4</div><div class="stamp-slot bronze" data-slot="5" aria-label="Sello 5 de Bronce, sin confirmar">5</div><div class="stamp-slot bronze" data-slot="6" aria-label="Sello 6 de Bronce, sin confirmar">6</div></div></div>
 <div class="stamp-tier"><h3>Oro</h3><div class="stamp-slots"><div class="stamp-slot gold" data-slot="7" aria-label="Sello 7 de Oro, sin confirmar">7</div><div class="stamp-slot gold" data-slot="8" aria-label="Sello 8 de Oro, sin confirmar">8</div><div class="stamp-slot gold" data-slot="9" aria-label="Sello 9 de Oro, sin confirmar">9</div></div></div>
 <div class="stamp-tier stamp-final"><h3>Sello máximo</h3><div class="stamp-slot champion" data-slot="10" aria-label="Sello 10, máximo MAC, sin confirmar"><img src="/mac-discotec-logo.jpg" alt="Logo oficial de MAC Discoteque" width="62" height="62"><span aria-hidden="true">10</span></div></div>
+<form id="instagram-reward" hidden>
+<label>Tu nombre<input name="customer" type="text" maxlength="60" autocomplete="given-name" required></label>
+<p>Visitá nuestro Instagram y, cuando vuelvas, recibí tu sello de plata.</p>
+<button>Abrir Instagram</button>
+<button id="claim-instagram-stamp" type="button" hidden>Recibir mi sello de plata</button>
+</form>
+<output id="stamp-reward" aria-live="polite"></output>
+<div class="stamp-sparks" aria-hidden="true"></div>
 </aside></div>
 <section id="game" aria-labelledby="game-title"><h2 id="game-title">¿Cuántos descuentos podés usar?</h2><p>Elegí qué querés hacer. Tenés un 5% en cada extra y podés sumar sellos con tus fiestas y referidos.</p><div class="game-grid"><button type="button" class="game-option" data-message="Hola, quiero organizar una fiesta con MAC." data-stamp="true"><img src="/hero-dj.webp" alt="" loading="lazy"><span>Hacer una fiesta</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo registrar un referido." data-stamp="true"><img src="/service-dj.webp" alt="" loading="lazy"><span>Quiero pasar un referido</span></button><button type="button" class="game-option" data-message="Hola, ya hice una fiesta con MAC y quiero consultar por mis sellos." data-stamp="true"><img src="/service-lighting.webp" alt="" loading="lazy"><span>Yo ya hice una fiesta con ustedes</span></button><button type="button" class="game-option" data-message="Hola, quiero pedir un presupuesto."><img src="/service-setup.webp" alt="" loading="lazy"><span>Pedir presupuesto</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar disponibilidad para una fecha."><img src="/service-screen.webp" alt="" loading="lazy"><span>Consultar una fecha</span></button><button type="button" class="game-option" data-message="Hola, quiero ayuda para elegir los extras de mi fiesta."><img src="/service-sound.webp" alt="" loading="lazy"><span>Elegir mis extras</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo usar el 5% en extras."><img src="/service-lighting.webp" alt="" loading="lazy"><span>Consultar mi 5%</span></button><button type="button" class="game-option" data-show-stamps><img src="/service-screen.webp" alt="" loading="lazy"><span>Ver mis sellos</span></button><button type="button" class="game-option" data-message="Hola, quiero hablar con el equipo de MAC."><img src="/service-microphones.webp" alt="" loading="lazy"><span>Hablar con MAC</span></button></div></section>
 <section id="client-chat" hidden><h2>Chat con MAC</h2><p>Dejanos tu consulta acá. Volvé desde este navegador para ver nuestra respuesta.</p><div id="client-messages" class="chat-log"></div><form id="client-form"><label>Tu mensaje<textarea name="message" maxlength="600" required></textarea></label><button>Enviar a MAC</button></form><button type="button" id="refresh-client">Ver respuestas</button><output id="client-status" aria-live="polite"></output></section>
@@ -248,35 +265,107 @@ main{max-width:1700px}
 const el = id => document.getElementById(id);
 const like = el('like');
 const social = el('socialResult');
-let visitor = '';
-try {
-  visitor = localStorage.getItem('mac-promo-visitor') || crypto.randomUUID().replaceAll('-', '');
-  localStorage.setItem('mac-promo-visitor', visitor);
-} catch {
-  visitor = crypto.randomUUID().replaceAll('-', '');
+const instagram = 'MAC_INSTAGRAM_URL';
+const rewardForm = el('instagram-reward');
+const rewardMessage = el('stamp-reward');
+const claimStamp = el('claim-instagram-stamp');
+let rewardName = '';
+try { rewardName = localStorage.getItem('mac-instagram-stamp') || ''; } catch {}
+
+function showReward() {
+  rewardMessage.textContent = '¡' + rewardName + ', sumaste un sello de plata por visitar nuestro Instagram!';
 }
-async function loadLikes(liked) {
-  const params = new URLSearchParams({ action: 'like', visitor });
-  if (typeof liked === 'boolean') params.set('liked', liked ? '1' : '0');
-  const response = await fetch(location.pathname + '?' + params, {
-    method: typeof liked === 'boolean' ? 'POST' : 'GET', cache: 'no-store',
-  });
-  if (!response.ok) throw Error('Los Me gusta no están disponibles en este momento.');
-  const result = await response.json();
-  like.setAttribute('aria-pressed', String(result.liked));
-  like.textContent = (result.liked ? '♥' : '♡') + ' Me gusta · ' + result.likes;
-}
-like.onclick = async () => {
-  like.disabled = true;
+
+function celebrateStamp() {
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const sparks = document.querySelector('.stamp-sparks');
+    const colors = ['#fff4d0', '#cbd9ee', '#fba94d', '#e685ff'];
+    for (let burst = 0; burst < 3; burst++) {
+      for (let ray = 0; ray < 16; ray++) {
+        const spark = document.createElement('i');
+        spark.style.left = [26, 74, 50][burst] + '%';
+        spark.style.top = [66, 62, 42][burst] + '%';
+        spark.style.color = colors[(ray + burst) % colors.length];
+        sparks.append(spark);
+        const angle = ray * Math.PI / 8;
+        const radius = 38 + Math.random() * 60;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        const animation = spark.animate([
+          { opacity: 0, transform: 'scale(.4)' },
+          { opacity: 1, offset: .15 },
+          { opacity: 0, transform: 'translate(' + x + 'px,' + y + 'px) scale(.3)' },
+        ], { duration: 780, delay: burst * 150 });
+        animation.onfinish = () => spark.remove();
+      }
+    }
+  }
   try {
-    await loadLikes(like.getAttribute('aria-pressed') !== 'true');
-    social.textContent = '';
-  } catch (error) { social.textContent = error.message; }
-  finally { like.disabled = false; }
+    const audio = new AudioContext();
+    audio.resume().then(() => {
+      const duration = .85;
+      const buffer = audio.createBuffer(1, audio.sampleRate * duration, audio.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let index = 0; index < samples.length; index++) {
+        const t = index / audio.sampleRate;
+        const burst = (t % .23);
+        samples[index] = (Math.random() * 2 - 1) * Math.exp(-burst * 34) * (1 - t / duration) * .19;
+      }
+      const sound = audio.createBufferSource();
+      sound.buffer = buffer;
+      sound.connect(audio.destination);
+      sound.onended = () => audio.close();
+      sound.start();
+    }).catch(() => audio.close());
+  } catch {}
+}
+
+function openInstagram() {
+  window.open(instagram, '_blank', 'noopener,noreferrer');
+}
+
+like.onclick = () => {
+  if (!instagram) {
+    social.textContent = 'El enlace a Instagram se habilitará próximamente.';
+    return;
+  }
+  if (rewardName) {
+    openInstagram();
+    return;
+  }
+  rewardForm.hidden = false;
+  rewardForm.elements.customer.focus();
 };
-like.disabled = true;
-loadLikes().catch(error => { social.textContent = error.message; })
-  .finally(() => { like.disabled = false; });
+
+rewardForm.onsubmit = event => {
+  event.preventDefault();
+  const customer = rewardForm.elements.customer;
+  if (!customer.value.trim() || rewardName) {
+    customer.focus();
+    return;
+  }
+  openInstagram();
+  claimStamp.hidden = false;
+  claimStamp.focus();
+};
+
+claimStamp.onclick = () => {
+  const customer = rewardForm.elements.customer;
+  const name = customer.value.trim();
+  if (!name || rewardName) {
+    customer.focus();
+    return;
+  }
+  rewardName = name;
+  try { localStorage.setItem('mac-instagram-stamp', rewardName); } catch {}
+  rewardForm.hidden = true;
+  showReward();
+  updateBoard(pending.size);
+  const board = document.querySelector('.stamp-board');
+  board.scrollIntoView({ block: 'nearest' });
+  board.focus({ preventScroll: true });
+  celebrateStamp();
+};
 const whatsapp = message => 'https://wa.me/?text=' + encodeURIComponent(message);
 const promoLink = location.origin + '/sellos-mac';
 el('promoWhatsapp').href = whatsapp('Conocé Sellos de Descuentos de MAC Discoteque y el 5% en extras: ' + promoLink);
@@ -305,7 +394,7 @@ const stampSlots = [...document.querySelectorAll('[data-slot]')];
 let confirmedStamps = null;
 const pending = new Set();
 function updateBoard(provisional = 0) {
-  const confirmed = confirmedStamps ?? 0;
+  const confirmed = (confirmedStamps ?? 0) + Number(Boolean(rewardName));
   stampSlots.forEach((slot, index) => {
     const state = index < confirmed ? 'confirmado' : index < confirmed + provisional ? 'por confirmar' : 'sin confirmar';
     const tier = slot.closest('.stamp-tier').querySelector('h3').textContent;
@@ -313,9 +402,13 @@ function updateBoard(provisional = 0) {
     slot.classList.toggle('is-pending', state === 'por confirmar');
     slot.setAttribute('aria-label', 'Sello ' + (index + 1) + ' · ' + tier + ' · ' + state);
   });
-  const progress = confirmedStamps === null ? 'Abrí el enlace que te envió MAC para ver tus sellos confirmados.' :
-    Math.min(confirmed, 10) + ' de 10 sellos confirmados' + (confirmed >= 10 ? ' · ¡Sello máximo alcanzado!' : '.');
+  const progress = confirmedStamps === null && !rewardName ? 'Abrí el enlace que te envió MAC para ver tus sellos confirmados.' :
+    Math.min(confirmed, 10) + ' de 10 sellos' + (confirmed >= 10 ? ' · ¡Sello máximo alcanzado!' : '.');
   el('board-progress').textContent = progress + (provisional ? ' ' + provisional + ' por confirmar.' : '');
+}
+if (rewardName) {
+  showReward();
+  updateBoard();
 }
 const record = el('record');
 const hash = new URLSearchParams(location.hash.slice(1));

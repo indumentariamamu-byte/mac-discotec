@@ -29,6 +29,37 @@ async function authorized(request, env) {
   return crypto.subtle.timingSafeEqual(received, expected);
 }
 
+
+async function chat(request, url, db, env, action) {
+  const writes = request.method === 'POST';
+  if (!writes && request.method !== 'GET') return json({error:'Operación inválida.'},405);
+  if (writes && request.headers.get('origin') !== url.origin) return json({error:'Origen inválido.'},403);
+  const staff = action === 'chat-admin';
+  if (staff && !await authorized(request, env)) return json({error:'Clave de administración inválida.'},401);
+  const thread = request.headers.get('x-mac-thread');
+  if (staff && !thread && !writes) {
+    const {results} = await db.prepare(
+      'SELECT thread, MAX(id) AS latest FROM mac_chat_messages GROUP BY thread ORDER BY latest DESC LIMIT 60'
+    ).all();
+    return json({threads:results});
+  }
+  if (!validCode(thread)) return json({error:'Conversación inválida.'},400);
+  if (writes) {
+    let data;
+    try {data = await request.json();} catch {return json({error:'Mensaje inválido.'},400);}
+    const body = typeof data?.body === 'string' ? data.body.trim() : '';
+    if (!body || body.length > 600) return json({error:'Escribí un mensaje de hasta 600 caracteres.'},400);
+    const result = await db.prepare(
+      'INSERT INTO mac_chat_messages (thread,sender,body) SELECT ?,?,? WHERE (SELECT COUNT(*) FROM mac_chat_messages WHERE thread=? AND sender=?) < 50'
+    ).bind(thread,staff?'mac':'client',body,thread,staff?'mac':'client').run();
+    if (!result.meta.changes) return json({error:'Esta conversación alcanzó su límite de mensajes.'},429);
+  }
+  const {results} = await db.prepare(
+    'SELECT sender, body FROM mac_chat_messages WHERE thread=? ORDER BY id LIMIT 100'
+  ).bind(thread).all();
+  return json({messages:results});
+}
+
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);
   const action = url.searchParams.get('action');
@@ -40,6 +71,7 @@ export async function onRequest({ request, env }) {
     const period = seasonInfo(new Date(), env.MAC_SEASON_START_MONTH);
     const db = env.MAC_SEALS_DB;
     if (!db) return json({ error: 'La base de datos aún no está conectada.' }, 503);
+    if (['chat','chat-admin'].includes(action)) return await chat(request,url,db,env,action);
     if (action === 'like' && ['GET', 'POST'].includes(request.method)) {
       const visitor = url.searchParams.get('visitor');
       if (!validCode(visitor)) return json({ error: 'Identificador inválido.' }, 400);
@@ -158,12 +190,27 @@ button,.action-link{background:var(--gold)}.stamp{border-color:#866438}.stamp:no
 @keyframes stamp-reveal{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 @media(max-width:650px){.promo{grid-template-columns:1fr;gap:8px;background-position:65% center}.promo-orbit{grid-row:1;padding:4px 0 10px;justify-self:start}}
 @media(prefers-reduced-motion:reduce){.promo-medal,.stamp:not([hidden]){animation:none}}
+
+#game,#client-chat{margin-bottom:16px}
+.game-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.game-option{position:relative;isolation:isolate;overflow:hidden;text-align:left;border:1px solid #705273;border-radius:17px;padding:15px;min-height:124px;background:#16172c;color:white;display:flex;align-items:end}
+.game-option img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.game-option::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0b0a18 5%,rgba(10,7,26,.22));z-index:-1}
+.game-option.is-stamped{border-color:var(--gold);animation:stamp-reveal .35s ease-out}
+.game-option.is-stamped span{color:var(--gold)}
+#pending-stamps{color:var(--gold);font-weight:800}
+textarea{display:block;width:100%;min-height:90px;padding:10px;margin-top:5px;border:1px solid #547093;border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+.chat-log{max-height:320px;overflow:auto}.chat-log p{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:10px;background:#18223b;padding:8px 12px;margin:6px 0}
+#refresh-client{margin-top:10px}#admin h2{margin-top:30px}
+@media(max-width:560px){.game-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-option{min-height:110px}}
+@media(prefers-reduced-motion:reduce){.game-option.is-stamped{animation:none}}
 </style>
 <header><a href="/" aria-label="Volver a MAC Discoteque">MAC DISCOTEC<small>PRODUCCIONES</small></a></header>
 <main><section class="promo"><div><h1>Tu fiesta. <span class="neon">Tus sellos.</span></h1><p>Sumá sellos con tus fiestas y referidos. Durante la promo anual tenés <strong>5% de descuento en cada extra.</strong></p>
-<div class="actions"><a class="action-link ticket-cta" href="#card">Ver mi tarjeta</a><button type="button" id="like" aria-pressed="false">♡ Me gusta</button><button type="button" id="share">Compartir promoción</button><a class="action-link" id="promoWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">WhatsApp</a></div>
+<div class="actions"><a class="action-link ticket-cta" href="#game">Empezá a jugar</a><button type="button" id="like" aria-pressed="false">♡ Me gusta</button><button type="button" id="share">Compartir promoción</button><a class="action-link" id="promoWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">WhatsApp</a></div>
 <output id="socialResult" aria-live="polite"></output></div><div class="promo-orbit" aria-hidden="true"><div class="promo-medal"><strong>5%</strong><span>EN EXTRAS</span></div></div></section>
-<div class="layout"><section id="card"><h2>Tu tarjeta</h2><div class="stamp" id="stamp" hidden><strong id="stampCount"></strong><span id="stampLabel"></span></div><p>Abrí el enlace que te envió MAC o ingresá tu código para consultar el saldo.</p><form id="balance"><label>Código de tarjeta<input name="code" required maxlength="32" autocomplete="off"></label><button>Consultar sellos</button></form><output id="balanceResult" aria-live="polite"></output></section>
+<section id="game" aria-labelledby="game-title"><h2 id="game-title">¿Cuántos descuentos podés usar?</h2><p>Elegí qué querés hacer. Tenés un 5% en cada extra y podés sumar sellos con tus fiestas y referidos.</p><div class="game-grid"><button type="button" class="game-option" data-message="Hola, quiero organizar una fiesta con MAC." data-stamp="true"><img src="/hero-dj.webp" alt="" loading="lazy"><span>Hacer una fiesta</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo registrar un referido." data-stamp="true"><img src="/service-dj.webp" alt="" loading="lazy"><span>Quiero pasar un referido</span></button><button type="button" class="game-option" data-message="Hola, ya hice una fiesta con MAC y quiero consultar por mis sellos." data-stamp="true"><img src="/service-lighting.webp" alt="" loading="lazy"><span>Yo ya hice una fiesta con ustedes</span></button><button type="button" class="game-option" data-message="Hola, quiero pedir un presupuesto."><img src="/service-setup.webp" alt="" loading="lazy"><span>Pedir presupuesto</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar disponibilidad para una fecha."><img src="/service-screen.webp" alt="" loading="lazy"><span>Consultar una fecha</span></button><button type="button" class="game-option" data-message="Hola, quiero ayuda para elegir los extras de mi fiesta."><img src="/service-sound.webp" alt="" loading="lazy"><span>Elegir mis extras</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo usar el 5% en extras."><img src="/service-lighting.webp" alt="" loading="lazy"><span>Consultar mi 5%</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar mi saldo de sellos."><img src="/service-screen.webp" alt="" loading="lazy"><span>Ver mis sellos</span></button><button type="button" class="game-option" data-message="Hola, quiero hablar con el equipo de MAC."><img src="/service-microphones.webp" alt="" loading="lazy"><span>Hablar con MAC</span></button></div></section>
+<section id="client-chat" hidden><h2>Chat con MAC</h2><p>Dejanos tu consulta acá. Volvé desde este navegador para ver nuestra respuesta.</p><div id="client-messages" class="chat-log"></div><form id="client-form"><label>Tu mensaje<textarea name="message" maxlength="600" required></textarea></label><button>Enviar a MAC</button></form><button type="button" id="refresh-client">Ver respuestas</button><output id="client-status" aria-live="polite"></output></section><div class="layout"><section id="card"><h2>Tu tarjeta de sellos</h2><p id="pending-stamps" aria-live="polite" hidden></p><div class="stamp" id="stamp" hidden><strong id="stampCount"></strong><span id="stampLabel"></span></div><p>Abrí el enlace que te envió MAC o ingresá tu código para consultar el saldo.</p><form id="balance"><label>Código de tarjeta<input name="code" required maxlength="32" autocomplete="off"></label><button>Consultar sellos</button></form><output id="balanceResult" aria-live="polite"></output></section>
 <div class="stack"><section><h2>Cómo sumás</h2><ul><li>Cada fiesta propia contratada suma 1 sello.</li><li>Cada referido que contrata suma 1 sello.</li><li>Tres o más extras en una misma fiesta suman 1 sello adicional.</li></ul></section>
 <section><h2>Calculá el descuento</h2><form id="discount"><label>Precio de un servicio extra (UYU)<input name="price" type="number" min="0" max="1000000" step="0.01" required></label><button>Calcular precio final</button></form><output id="discountResult" aria-live="polite"></output></section>
 </div></div><details id="admin" hidden><summary>Administración MAC</summary><label>Clave de administración<input id="key" type="password" autocomplete="off"></label>
@@ -172,7 +219,7 @@ button,.action-link{background:var(--gold)}.stamp{border-color:#866438}.stamp:no
 <label>Referencia de reserva<input name="booking" required maxlength="64" pattern="[A-Za-z0-9_\\-]+" title="Letras, números, guion o guion bajo"></label>
 <label>Motivo<select name="kind"><option value="event">Fiesta propia</option><option value="referral">Referido</option></select></label>
 <label>Extras contratados<input type="number" name="extras" min="0" step="1" value="0" required></label>
-<button>Registrar sellos</button></form><output id="recordResult" aria-live="polite"></output></details>
+<button>Registrar sellos</button></form><output id="recordResult" aria-live="polite"></output><h2>Conversaciones de clientes</h2><button type="button" id="inbox">Actualizar bandeja</button><label>Conversación<select id="threads"><option value="">Elegí una conversación</option></select></label><div id="staff-messages" class="chat-log"></div><form id="staff-form"><label>Respuesta<textarea name="message" maxlength="600" required></textarea></label><button>Responder al cliente</button></form><output id="staff-status" aria-live="polite"></output></details>
 </main><script>
 const el = id => document.getElementById(id);
 const like = el('like');
@@ -244,8 +291,8 @@ const record = el('record');
 const hash = new URLSearchParams(location.hash.slice(1));
 document.querySelector('.ticket-cta').addEventListener('click', event => {
   event.preventDefault();
-  el('card').scrollIntoView();
-  balance.elements.code.focus({ preventScroll: true });
+  el('game').scrollIntoView();
+  el('game').querySelector('button').focus({ preventScroll: true });
 });
 el('admin').hidden = !hash.has('admin');
 el('admin').open = hash.has('admin');
@@ -312,4 +359,116 @@ if (hash.has('tarjeta')) {
   balance.elements.code.value = hash.get('tarjeta');
   if (balance.reportValidity()) balance.requestSubmit();
 }
+
+const clientChat = el('client-chat');
+const clientForm = el('client-form');
+const staffForm = el('staff-form');
+const threads = el('threads');
+const options = [...document.querySelectorAll('.game-option')];
+const pending = new Set();
+let thread = '';
+try { thread = localStorage.getItem('mac-chat-thread') || ''; } catch {}
+const browserThread = () => {
+  if (!/^[a-f0-9]{32}$/.test(thread)) {
+    thread = crypto.randomUUID().replaceAll('-', '');
+    try { localStorage.setItem('mac-chat-thread',thread); } catch {}
+  }
+  return thread;
+};
+
+async function chatRequest(staff, id, body) {
+  const headers = {};
+  if (staff) headers.authorization = 'Bearer ' + el('key').value;
+  if (id) headers['x-mac-thread'] = id;
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  const response = await fetch('?action=' + (staff?'chat-admin':'chat'), {
+    method: body === undefined ? 'GET' : 'POST', headers,
+    body: body === undefined ? undefined : JSON.stringify({body}), cache:'no-store'
+  });
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || 'El chat aún no está disponible.');
+  return data;
+}
+
+function showMessages(id, messages) {
+  const container = el(id);
+  container.replaceChildren(...messages.map(message => {
+    const line = document.createElement('p');
+    line.textContent = (message.sender === 'mac' ? 'MAC: ' : 'Cliente: ') + message.body;
+    return line;
+  }));
+  container.scrollTop = container.scrollHeight;
+}
+
+options.forEach((option, index) => option.onclick = () => {
+  if (index === 7) {
+    el('card').scrollIntoView();
+    balance.elements.code.focus({preventScroll:true});
+    return;
+  }
+  if (option.dataset.stamp && !pending.has(option)) {
+    pending.add(option);
+    option.classList.add('is-stamped');
+    option.querySelector('span').textContent += ' · Sello por confirmar';
+    const counter = el('pending-stamps');
+    counter.hidden = false;
+    counter.textContent = pending.size + (pending.size === 1 ? ' sello por confirmar' : ' sellos por confirmar');
+  }
+  clientChat.hidden = false;
+  browserThread();
+  const message = clientForm.elements.message;
+  if (!message.value.trim()) message.value = option.dataset.message;
+  message.focus();
+});
+
+const loadClient = button => run(button, el('client-status'), async output => {
+  const data = await chatRequest(false,browserThread());
+  showMessages('client-messages',data.messages);
+  output.textContent = data.messages.length ? '' : 'Todavía no hay mensajes.';
+});
+el('refresh-client').onclick = () => loadClient(el('refresh-client'));
+if (/^[a-f0-9]{32}$/.test(thread)) {
+  clientChat.hidden = false;
+  loadClient(el('refresh-client'));
+}
+clientForm.onsubmit = event => {
+  event.preventDefault();
+  run(clientForm.querySelector('button'),el('client-status'),async output => {
+    const data = await chatRequest(false,browserThread(),clientForm.elements.message.value);
+    showMessages('client-messages',data.messages);
+    clientForm.reset();
+    output.textContent = 'Mensaje enviado a MAC.';
+  });
+};
+el('inbox').onclick = () => run(el('inbox'),el('staff-status'),async output => {
+  const data = await chatRequest(true);
+  const selected = threads.value;
+  threads.replaceChildren(new Option('Elegí una conversación',''), ...data.threads.map(item =>
+    new Option('Conversación ' + item.thread.slice(0,8),item.thread)));
+  threads.value = data.threads.some(item => item.thread === selected) ? selected : '';
+  if (threads.value) showMessages('staff-messages',(await chatRequest(true,threads.value)).messages);
+  else showMessages('staff-messages',[]);
+  output.textContent = data.threads.length ? '' : 'Todavía no hay conversaciones.';
+});
+threads.onchange = async () => {
+  const selected = threads.value;
+  showMessages('staff-messages',[]);
+  if (!selected) return;
+  try {
+    const data = await chatRequest(true,selected);
+    if (threads.value === selected) showMessages('staff-messages',data.messages);
+  } catch (error) { el('staff-status').textContent = error.message; }
+};
+staffForm.onsubmit = event => {
+  event.preventDefault();
+  const selected = threads.value;
+  run(staffForm.querySelector('button'),el('staff-status'),async output => {
+    if (!selected) throw Error('Elegí una conversación.');
+    const data = await chatRequest(true,selected,staffForm.elements.message.value);
+    if (threads.value === selected) showMessages('staff-messages',data.messages);
+    staffForm.reset();
+    output.textContent = 'Respuesta enviada.';
+  });
+};
+
 </script></html>`;

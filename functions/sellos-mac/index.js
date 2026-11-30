@@ -242,7 +242,7 @@ main{max-width:1700px}
 <div class="stamp-tier"><h3>Oro</h3><div class="stamp-slots"><div class="stamp-slot gold" data-slot="7" aria-label="Sello 7 de Oro, sin confirmar">7</div><div class="stamp-slot gold" data-slot="8" aria-label="Sello 8 de Oro, sin confirmar">8</div><div class="stamp-slot gold" data-slot="9" aria-label="Sello 9 de Oro, sin confirmar">9</div></div></div>
 <div class="stamp-tier stamp-final"><h3>Sello máximo</h3><div class="stamp-slot champion" data-slot="10" aria-label="Sello 10, máximo MAC, sin confirmar"><img src="/mac-discotec-logo.jpg" alt="Logo oficial de MAC Discoteque" width="62" height="62"><span aria-hidden="true">10</span></div></div>
 <form id="instagram-reward" hidden>
-<label>Tu nombre<input name="customer" type="text" maxlength="60" autocomplete="given-name" required></label>
+<label>Tu Usuario de instagram<input name="customer" type="text" maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
 <p>Visitá nuestro Instagram y, cuando vuelvas, recibí tu sello de plata.</p>
 <button>Abrir Instagram</button>
 <button id="claim-instagram-stamp" type="button" hidden>Recibir mi sello de plata</button>

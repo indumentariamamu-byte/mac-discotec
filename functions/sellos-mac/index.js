@@ -218,6 +218,8 @@ main{max-width:1700px}
 .stamp-board{position:relative}
 #instagram-reward{margin-top:16px;padding-top:14px;border-top:1px solid #8f6593}
 #instagram-reward button{margin-top:10px}
+#instagram-confirmation{margin-top:12px}
+#instagram-followed{display:inline-block;width:auto;margin:0 6px 0 0;accent-color:var(--gold)}
 #stamp-reward{display:block;margin-top:10px;color:#ffe79b;font-weight:800}
 #stamp-reward:empty{display:none}
 .stamp-sparks{pointer-events:none;position:absolute;inset:0;overflow:hidden;border-radius:inherit}
@@ -243,9 +245,12 @@ main{max-width:1700px}
 <div class="stamp-tier stamp-final"><h3>Sello máximo</h3><div class="stamp-slot champion" data-slot="10" aria-label="Sello 10, máximo MAC, sin confirmar"><img src="/mac-discotec-logo.jpg" alt="Logo oficial de MAC Discoteque" width="62" height="62"><span aria-hidden="true">10</span></div></div>
 <form id="instagram-reward" hidden>
 <label>Tu Usuario de instagram<input name="customer" type="text" maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-<p>Visitá nuestro Instagram y, cuando vuelvas, recibí tu sello de plata.</p>
+<p>En Instagram, tocá <strong>Seguir</strong> en <strong>@djmario3582</strong>. Después volvé acá y confirmalo para recibir tu sello de plata.</p>
 <button>Abrir Instagram</button>
-<button id="claim-instagram-stamp" type="button" hidden>Recibir mi sello de plata</button>
+<div id="instagram-confirmation" hidden>
+<label><input id="instagram-followed" type="checkbox"> Ya sigo a @djmario3582 en Instagram</label>
+<button id="claim-instagram-stamp" type="button" disabled>Recibir mi sello de plata</button>
+</div>
 </form>
 <output id="stamp-reward" aria-live="polite"></output>
 <div class="stamp-sparks" aria-hidden="true"></div>
@@ -267,11 +272,13 @@ const instagram = 'https://www.instagram.com/djmario3582/';
 const rewardForm = el('instagram-reward');
 const rewardMessage = el('stamp-reward');
 const claimStamp = el('claim-instagram-stamp');
+const followConfirmed = el('instagram-followed');
+followConfirmed.onchange = () => { claimStamp.disabled = !followConfirmed.checked; };
 let rewardName = '';
 try { rewardName = localStorage.getItem('mac-instagram-stamp') || ''; } catch {}
 
 function showReward() {
-  rewardMessage.textContent = '¡' + rewardName + ', sumaste un sello de plata por visitar nuestro Instagram!';
+  rewardMessage.textContent = '¡' + rewardName + ', sumaste un sello de plata!';
 }
 
 function celebrateStamp() {
@@ -339,11 +346,12 @@ rewardForm.onsubmit = event => {
     return;
   }
   openInstagram();
-  claimStamp.hidden = false;
-  claimStamp.focus();
+  el('instagram-confirmation').hidden = false;
+  followConfirmed.focus();
 };
 
 claimStamp.onclick = () => {
+  if (!followConfirmed.checked || el('instagram-confirmation').hidden) return;
   const customer = rewardForm.elements.customer;
   const name = customer.value.trim();
   if (!name || rewardName) {

@@ -1,0 +1,474 @@
+const root = '/sellos-mac';
+const headers = {
+  'cache-control': 'no-store',
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+};
+const json = (data, status = 200) => Response.json(data, { status, headers });
+const validCode = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
+
+function seasonInfo(now, startMonth = '1') {
+  const start = Number(startMonth);
+  if (!Number.isInteger(start) || start < 1 || start > 12) throw new Error('Invalid season start');
+  const [year, month] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Montevideo', year: 'numeric', month: 'numeric',
+  }).formatToParts(now).filter(part => ['year', 'month'].includes(part.type))
+    .sort((a, b) => a.type === 'year' ? -1 : b.type === 'year' ? 1 : 0)
+    .map(part => Number(part.value));
+  const season = month < start ? year - 1 : year;
+  return { season, starts: `${season}-${String(start).padStart(2, '0')}-01`,
+    endsBefore: `${season + 1}-${String(start).padStart(2, '0')}-01` };
+}
+
+async function authorized(request, env) {
+  const actual = request.headers.get('authorization') ?? '';
+  if (!env.MAC_ADMIN_KEY || env.MAC_ADMIN_KEY.length < 32 || actual.length > 256) return false;
+  const encoder = new TextEncoder();
+  const digest = value => crypto.subtle.digest('SHA-256', encoder.encode(value));
+  const [received, expected] = await Promise.all([digest(actual), digest('Bearer ' + env.MAC_ADMIN_KEY)]);
+  return crypto.subtle.timingSafeEqual(received, expected);
+}
+
+
+async function chat(request, url, db, env, action) {
+  const writes = request.method === 'POST';
+  if (!writes && request.method !== 'GET') return json({error:'Operación inválida.'},405);
+  if (writes && request.headers.get('origin') !== url.origin) return json({error:'Origen inválido.'},403);
+  const staff = action === 'chat-admin';
+  if (staff && !await authorized(request, env)) return json({error:'Clave de administración inválida.'},401);
+  const thread = request.headers.get('x-mac-thread');
+  if (staff && !thread && !writes) {
+    const {results} = await db.prepare(
+      'SELECT thread, MAX(id) AS latest FROM mac_chat_messages GROUP BY thread ORDER BY latest DESC LIMIT 60'
+    ).all();
+    return json({threads:results});
+  }
+  if (!validCode(thread)) return json({error:'Conversación inválida.'},400);
+  if (writes) {
+    let data;
+    try {data = await request.json();} catch {return json({error:'Mensaje inválido.'},400);}
+    const body = typeof data?.body === 'string' ? data.body.trim() : '';
+    if (!body || body.length > 600) return json({error:'Escribí un mensaje de hasta 600 caracteres.'},400);
+    const result = await db.prepare(
+      'INSERT INTO mac_chat_messages (thread,sender,body) SELECT ?,?,? WHERE (SELECT COUNT(*) FROM mac_chat_messages WHERE thread=? AND sender=?) < 50'
+    ).bind(thread,staff?'mac':'client',body,thread,staff?'mac':'client').run();
+    if (!result.meta.changes) return json({error:'Esta conversación alcanzó su límite de mensajes.'},429);
+  }
+  const {results} = await db.prepare(
+    'SELECT sender, body FROM mac_chat_messages WHERE thread=? ORDER BY id LIMIT 100'
+  ).bind(thread).all();
+  return json({messages:results});
+}
+
+export async function onRequest({ request, env }) {
+  const url = new URL(request.url);
+  const action = url.searchParams.get('action');
+  if (request.method === 'GET' && !action) {
+    return new Response(page, { headers: { ...headers, 'content-type': 'text/html; charset=utf-8',
+      'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; img-src 'self'; style-src-elem 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com" } });
+  }
+  try {
+    const period = seasonInfo(new Date(), env.MAC_SEASON_START_MONTH);
+    const db = env.MAC_SEALS_DB;
+    if (!db) return json({ error: 'La base de datos aún no está conectada.' }, 503);
+    if (['chat','chat-admin'].includes(action)) return await chat(request,url,db,env,action);
+    if (action === 'like' && ['GET', 'POST'].includes(request.method)) {
+      const visitor = url.searchParams.get('visitor');
+      if (!validCode(visitor)) return json({ error: 'Identificador inválido.' }, 400);
+      if (request.method === 'POST') {
+        if (request.headers.get('origin') !== url.origin) return json({ error: 'Origen inválido.' }, 403);
+        const liked = url.searchParams.get('liked');
+        if (!['0', '1'].includes(liked)) return json({ error: 'Reacción inválida.' }, 400);
+        const change = liked === '1'
+          ? 'INSERT OR IGNORE INTO mac_promo_likes (season, visitor) VALUES (?, ?)'
+          : 'DELETE FROM mac_promo_likes WHERE season = ? AND visitor = ?';
+        await db.prepare(change).bind(period.season, visitor).run();
+      }
+      const result = await db.prepare(
+        'SELECT COUNT(*) AS likes, COALESCE(MAX(visitor = ?), 0) AS liked FROM mac_promo_likes WHERE season = ?'
+      ).bind(visitor, period.season).first();
+      return json({ ...result, liked: Boolean(result.liked) });
+    }
+    if (request.method === 'GET' && action === 'balance') {
+      const code = url.searchParams.get('code');
+      if (!validCode(code)) return json({ error: 'Código inválido.' }, 400);
+      const card = await db.prepare(`
+        SELECT COALESCE(COUNT(e.card_id) + SUM(CASE WHEN e.kind = 'event' AND e.extras >= 3 THEN 1 ELSE 0 END), 0) AS stamps
+        FROM mac_stamp_cards c
+        LEFT JOIN mac_stamp_entries e ON e.card_id = c.id AND e.season = ?
+        WHERE c.code = ? GROUP BY c.id
+      `).bind(period.season, code).first();
+      if (!card) return json({ error: 'Tarjeta no encontrada.' }, 404);
+      return json({ ...period, stamps: card.stamps });
+    }
+    if (request.method !== 'POST' || !['create', 'record'].includes(action)) {
+      return json({ error: 'Operación inválida.' }, 405);
+    }
+    if (!await authorized(request, env)) return json({ error: 'Clave de administración inválida.' }, 401);
+    if (action === 'create') {
+      const code = crypto.randomUUID().replaceAll('-', '');
+      await db.prepare('INSERT INTO mac_stamp_cards (id, code) VALUES (?, ?)')
+        .bind(crypto.randomUUID(), code).run();
+      return json({ code, link: url.origin + root + '#tarjeta=' + code }, 201);
+    }
+    const raw = await request.text();
+    if (raw.length > 2048) return json({ error: 'Solicitud demasiado grande.' }, 413);
+    let data;
+    try { data = JSON.parse(raw); } catch { return json({ error: 'Solicitud inválida.' }, 400); }
+    const { code, kind, extras } = data ?? {};
+    const booking = typeof data?.booking === 'string' ? data.booking.trim().toUpperCase() : '';
+    if (!validCode(code) || !['event', 'referral'].includes(kind) ||
+      !/^[A-Z0-9_-]{1,64}$/.test(booking) || !Number.isSafeInteger(extras) ||
+      extras < 0 || (kind === 'referral' && extras !== 0)) {
+      return json({ error: 'Revisá la tarjeta, la referencia y los extras.' }, 400);
+    }
+    const card = await db.prepare('SELECT id FROM mac_stamp_cards WHERE code = ?').bind(code).first();
+    if (!card) return json({ error: 'Tarjeta no encontrada.' }, 404);
+    const inserted = await db.prepare(`
+      INSERT INTO mac_stamp_entries (card_id, season, booking, kind, extras)
+      VALUES (?, ?, ?, ?, ?) ON CONFLICT (booking, kind) DO NOTHING
+    `).bind(card.id, period.season, booking, kind, extras).run();
+    if (!inserted.meta.changes) return json({ error: 'Esa reserva ya fue registrada para ese tipo de sello.' }, 409);
+    return json({ added: 1 + Number(kind === 'event' && extras >= 3), ...period }, 201);
+  } catch {
+    return json({ error: 'No se pudo completar la operación. Volvé a intentar.' }, 500);
+  }
+}
+
+const page = `<!doctype html>
+<html lang="es-UY"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sellos de Descuentos | MAC Discoteque</title><meta name="description" content="Sumá sellos con MAC Discoteque y disfrutá un 5% fijo en cada servicio extra."><meta property="og:title" content="Sellos de Descuentos | MAC Discoteque"><meta property="og:description" content="Sumá sellos y disfrutá un 5% fijo en cada servicio extra.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+label{display:block;margin:12px 0}
+input,select{width:100%;padding:12px;border-radius:8px;font:inherit;margin-top:5px;border:1px solid}
+button{font:inherit;cursor:pointer}
+output{display:block;margin-top:12px;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:800}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+:root{color-scheme:dark;--bg:#070a12;--panel:#0e1425;--text:#f6f8ff;--muted:#aab6cf;--cyan:#19d9e8;--blue:#3978ff;--violet:#8e4cff;--pink:#ed39c9;--line:rgba(255,255,255,.13)}
+body{background:var(--bg);color:var(--text);font:16px/1.55 Manrope,system-ui,sans-serif}
+header{border-bottom:1px solid var(--line);padding:18px max(20px,calc((100% - 1060px)/2))}
+header a{display:inline-block;color:var(--text);font:1.05rem 'Archivo Black',system-ui;text-decoration:none}
+header small{display:block;color:var(--cyan);font:800 .65rem Manrope,system-ui;letter-spacing:.18em}
+main{max-width:1100px;padding:24px 20px 64px}
+section,details{margin:0;padding:clamp(18px,4vw,32px);background:linear-gradient(145deg,#121b31,var(--panel));border:1px solid var(--line);border-radius:24px;min-width:0}
+h1,h2{font-family:'Archivo Black',system-ui;letter-spacing:-.045em}
+h1{font-size:clamp(2.35rem,6vw,4.8rem);text-transform:uppercase}
+h2{font-size:1.55rem;line-height:1.12}
+p,li{color:var(--muted)}
+.promo{background:radial-gradient(ellipse at 100% 0%,rgba(142,76,255,.32),transparent 65%),radial-gradient(ellipse at 0% 100%,rgba(57,120,255,.21),transparent 65%),#10172b;border-color:var(--line);margin-bottom:16px}
+.promo strong,.stamp strong{color:var(--cyan)}
+.layout{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}
+.stack{display:grid;gap:16px;min-width:0}
+.stamp{display:flex;align-items:center;gap:14px;padding:16px;margin:0 0 16px;border:1px solid rgba(25,217,232,.34);background:#0b1528;border-radius:16px}
+.stamp[hidden]{display:none}.stamp strong{font:2.6rem/1 'Archivo Black',system-ui}
+input,select{background:var(--bg);color:var(--text);border-color:#547093}
+button,.action-link{background:var(--cyan);color:var(--bg);border:1px solid transparent;border-radius:999px;min-height:46px;font-weight:800;padding:10px 18px}
+.action-link{display:inline-flex;align-items:center;text-decoration:none}
+button:disabled{opacity:.65;cursor:wait}
+.promo button,.promo a,.card-actions button{background:#15213a;color:var(--text);border-color:#576b8d;width:auto}
+.promo button[aria-pressed="true"]{background:#291c42;border-color:var(--pink);color:var(--text)}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+.card-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 20px}.card-actions[hidden]{display:none}
+.card-actions a{color:var(--bg)}output:empty{display:none}
+#admin{margin:16px 0}#cardLink a{color:var(--cyan)}
+@media(max-width:720px){.layout{grid-template-columns:1fr}}
+
+:root{--gold:#fac449;--muted:#c8cde3}
+body{background:radial-gradient(ellipse at 95% 20%,#27134e,transparent 48%),radial-gradient(ellipse at 5% 50%,#101f44,transparent 52%),#070a12}
+header{background:#090a14}header small,.promo strong,.stamp strong{color:var(--gold)}
+.promo{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.65fr);align-items:center;gap:24px;min-height:345px;background:linear-gradient(95deg,#080911 10%,rgba(10,9,23,.93) 42%,rgba(25,13,58,.52)),url('/hero-dj.webp') center/cover;border-color:#6d5164}
+.promo h1{max-width:670px}.promo .neon{display:block;color:var(--gold);background:linear-gradient(180deg,#ffdc72 14%,#ffac39 49%,#ed39c9 95%);background-clip:text;-webkit-text-fill-color:transparent}
+.promo p{max-width:490px;color:#f2edff}.promo .ticket-cta{background:linear-gradient(100deg,#ffe184,var(--gold));color:#130f12;border-color:transparent}
+.promo-orbit{justify-self:center;perspective:650px;padding:20px;color:#ffe18b}
+.promo-medal{width:clamp(138px,21vw,230px);aspect-ratio:1;display:grid;place-content:center;text-align:center;border:7px double #ffda73;border-radius:50%;background:radial-gradient(circle at 35% 23%,#4b2674,#1b123c 52%,#0b0b18 82%);box-shadow:0 8px 0 #8b5616,0 13px 0 #42270f,0 16px 48px #c92ba779,inset 0 0 22px #a76d44;transform:rotateY(-19deg) rotateZ(-10deg);animation:medal-float 6s ease-in-out infinite}
+.promo-medal strong{font:clamp(2.5rem,5.8vw,4.8rem)/1 'Archivo Black',system-ui;text-shadow:0 4px 0 #814714}.promo-medal span{font-weight:800;letter-spacing:.15em;font-size:.75rem}
+@keyframes medal-float{50%{transform:translateY(-10px) rotateY(13deg) rotateZ(-5deg)}}
+button,.action-link{background:var(--gold)}.stamp{border-color:#866438}.stamp:not([hidden]){animation:stamp-reveal .35s ease-out}
+@keyframes stamp-reveal{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+@media(max-width:650px){.promo{grid-template-columns:1fr;gap:8px;background-position:65% center}.promo-orbit{grid-row:1;padding:4px 0 10px;justify-self:start}}
+@media(prefers-reduced-motion:reduce){.promo-medal,.stamp:not([hidden]){animation:none}}
+
+#game,#client-chat{margin-bottom:16px}
+.game-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.game-option{position:relative;isolation:isolate;overflow:hidden;text-align:left;border:1px solid #705273;border-radius:17px;padding:15px;min-height:124px;background:#16172c;color:white;display:flex;align-items:end}
+.game-option img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.game-option::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0b0a18 5%,rgba(10,7,26,.22));z-index:-1}
+.game-option.is-stamped{border-color:var(--gold);animation:stamp-reveal .35s ease-out}
+.game-option.is-stamped span{color:var(--gold)}
+#pending-stamps{color:var(--gold);font-weight:800}
+textarea{display:block;width:100%;min-height:90px;padding:10px;margin-top:5px;border:1px solid #547093;border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+.chat-log{max-height:320px;overflow:auto}.chat-log p{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:10px;background:#18223b;padding:8px 12px;margin:6px 0}
+#refresh-client{margin-top:10px}#admin h2{margin-top:30px}
+@media(max-width:560px){.game-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-option{min-height:110px}}
+@media(prefers-reduced-motion:reduce){.game-option.is-stamped{animation:none}}
+</style>
+<header><a href="/" aria-label="Volver a MAC Discoteque">MAC DISCOTEC<small>PRODUCCIONES</small></a></header>
+<main><section class="promo"><div><h1>Tu fiesta. <span class="neon">Tus sellos.</span></h1><p>Sumá sellos con tus fiestas y referidos. Durante la promo anual tenés <strong>5% de descuento en cada extra.</strong></p>
+<div class="actions"><a class="action-link ticket-cta" href="#game">Empezá a jugar</a><button type="button" id="like" aria-pressed="false">♡ Me gusta</button><button type="button" id="share">Compartir promoción</button><a class="action-link" id="promoWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">WhatsApp</a></div>
+<output id="socialResult" aria-live="polite"></output></div><div class="promo-orbit" aria-hidden="true"><div class="promo-medal"><strong>5%</strong><span>EN EXTRAS</span></div></div></section>
+<section id="game" aria-labelledby="game-title"><h2 id="game-title">¿Cuántos descuentos podés usar?</h2><p>Elegí qué querés hacer. Tenés un 5% en cada extra y podés sumar sellos con tus fiestas y referidos.</p><div class="game-grid"><button type="button" class="game-option" data-message="Hola, quiero organizar una fiesta con MAC." data-stamp="true"><img src="/hero-dj.webp" alt="" loading="lazy"><span>Hacer una fiesta</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo registrar un referido." data-stamp="true"><img src="/service-dj.webp" alt="" loading="lazy"><span>Quiero pasar un referido</span></button><button type="button" class="game-option" data-message="Hola, ya hice una fiesta con MAC y quiero consultar por mis sellos." data-stamp="true"><img src="/service-lighting.webp" alt="" loading="lazy"><span>Yo ya hice una fiesta con ustedes</span></button><button type="button" class="game-option" data-message="Hola, quiero pedir un presupuesto."><img src="/service-setup.webp" alt="" loading="lazy"><span>Pedir presupuesto</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar disponibilidad para una fecha."><img src="/service-screen.webp" alt="" loading="lazy"><span>Consultar una fecha</span></button><button type="button" class="game-option" data-message="Hola, quiero ayuda para elegir los extras de mi fiesta."><img src="/service-sound.webp" alt="" loading="lazy"><span>Elegir mis extras</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo usar el 5% en extras."><img src="/service-lighting.webp" alt="" loading="lazy"><span>Consultar mi 5%</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar mi saldo de sellos."><img src="/service-screen.webp" alt="" loading="lazy"><span>Ver mis sellos</span></button><button type="button" class="game-option" data-message="Hola, quiero hablar con el equipo de MAC."><img src="/service-microphones.webp" alt="" loading="lazy"><span>Hablar con MAC</span></button></div></section>
+<section id="client-chat" hidden><h2>Chat con MAC</h2><p>Dejanos tu consulta acá. Volvé desde este navegador para ver nuestra respuesta.</p><div id="client-messages" class="chat-log"></div><form id="client-form"><label>Tu mensaje<textarea name="message" maxlength="600" required></textarea></label><button>Enviar a MAC</button></form><button type="button" id="refresh-client">Ver respuestas</button><output id="client-status" aria-live="polite"></output></section><div class="layout"><section id="card"><h2>Tu tarjeta de sellos</h2><p id="pending-stamps" aria-live="polite" hidden></p><div class="stamp" id="stamp" hidden><strong id="stampCount"></strong><span id="stampLabel"></span></div><p>Abrí el enlace que te envió MAC o ingresá tu código para consultar el saldo.</p><form id="balance"><label>Código de tarjeta<input name="code" required maxlength="32" autocomplete="off"></label><button>Consultar sellos</button></form><output id="balanceResult" aria-live="polite"></output></section>
+<div class="stack"><section><h2>Cómo sumás</h2><ul><li>Cada fiesta propia contratada suma 1 sello.</li><li>Cada referido que contrata suma 1 sello.</li><li>Tres o más extras en una misma fiesta suman 1 sello adicional.</li></ul></section>
+<section><h2>Calculá el descuento</h2><form id="discount"><label>Precio de un servicio extra (UYU)<input name="price" type="number" min="0" max="1000000" step="0.01" required></label><button>Calcular precio final</button></form><output id="discountResult" aria-live="polite"></output></section>
+</div></div><details id="admin" hidden><summary>Administración MAC</summary><label>Clave de administración<input id="key" type="password" autocomplete="off"></label>
+<button id="create" type="button">Crear tarjeta</button><output id="cardLink" aria-live="polite"></output><div class="card-actions" id="cardActions" hidden><a class="action-link" id="cardWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Enviar tarjeta por WhatsApp</a><button type="button" id="copyCard">Copiar enlace de tarjeta</button></div>
+<form id="record"><label>Código de tarjeta<input name="code" required maxlength="32"></label>
+<label>Referencia de reserva<input name="booking" required maxlength="64" pattern="[A-Za-z0-9_\\-]+" title="Letras, números, guion o guion bajo"></label>
+<label>Motivo<select name="kind"><option value="event">Fiesta propia</option><option value="referral">Referido</option></select></label>
+<label>Extras contratados<input type="number" name="extras" min="0" step="1" value="0" required></label>
+<button>Registrar sellos</button></form><output id="recordResult" aria-live="polite"></output><h2>Conversaciones de clientes</h2><button type="button" id="inbox">Actualizar bandeja</button><label>Conversación<select id="threads"><option value="">Elegí una conversación</option></select></label><div id="staff-messages" class="chat-log"></div><form id="staff-form"><label>Respuesta<textarea name="message" maxlength="600" required></textarea></label><button>Responder al cliente</button></form><output id="staff-status" aria-live="polite"></output></details>
+</main><script>
+const el = id => document.getElementById(id);
+const like = el('like');
+const social = el('socialResult');
+let visitor = '';
+try {
+  visitor = localStorage.getItem('mac-promo-visitor') || crypto.randomUUID().replaceAll('-', '');
+  localStorage.setItem('mac-promo-visitor', visitor);
+} catch {
+  visitor = crypto.randomUUID().replaceAll('-', '');
+}
+async function loadLikes(liked) {
+  const params = new URLSearchParams({ action: 'like', visitor });
+  if (typeof liked === 'boolean') params.set('liked', liked ? '1' : '0');
+  const response = await fetch(location.pathname + '?' + params, {
+    method: typeof liked === 'boolean' ? 'POST' : 'GET', cache: 'no-store',
+  });
+  if (!response.ok) throw Error('Los Me gusta no están disponibles en este momento.');
+  const result = await response.json();
+  like.setAttribute('aria-pressed', String(result.liked));
+  like.textContent = (result.liked ? '♥' : '♡') + ' Me gusta · ' + result.likes;
+}
+like.onclick = async () => {
+  like.disabled = true;
+  try {
+    await loadLikes(like.getAttribute('aria-pressed') !== 'true');
+    social.textContent = '';
+  } catch (error) { social.textContent = error.message; }
+  finally { like.disabled = false; }
+};
+like.disabled = true;
+loadLikes().catch(error => { social.textContent = error.message; })
+  .finally(() => { like.disabled = false; });
+const whatsapp = message => 'https://wa.me/?text=' + encodeURIComponent(message);
+const promoLink = location.origin + '/sellos-mac';
+el('promoWhatsapp').href = whatsapp('Conocé Sellos de Descuentos de MAC Discoteque y el 5% en extras: ' + promoLink);
+let cardUrl = '';
+el('copyCard').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(cardUrl);
+    el('copyCard').textContent = 'Enlace copiado';
+  } catch {
+    el('cardLink').querySelector('a').focus();
+  }
+};
+el('share').onclick = async () => {
+  const link = location.origin + '/sellos-mac';
+  try {
+    if (navigator.share) await navigator.share({ title: 'Sellos de Descuentos | MAC Discoteque', url: link });
+    else {
+      await navigator.clipboard.writeText(link);
+      social.textContent = 'Enlace copiado. Podés pegarlo en Instagram o WhatsApp.';
+    }
+  } catch (error) {
+    if (error.name !== 'AbortError') social.textContent = link;
+  }
+};
+const balance = el('balance');
+const discount = el('discount');
+discount.onsubmit = event => {
+  event.preventDefault();
+  const cents = Math.round(Number(discount.elements.price.value) * 100);
+  const saved = Math.round(cents / 20);
+  const money = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' });
+  el('discountResult').textContent = 'Descuento: ' + money.format(saved / 100) +
+    ' · Precio final: ' + money.format((cents - saved) / 100);
+};
+const record = el('record');
+const hash = new URLSearchParams(location.hash.slice(1));
+document.querySelector('.ticket-cta').addEventListener('click', event => {
+  event.preventDefault();
+  el('game').scrollIntoView();
+  el('game').querySelector('button').focus({ preventScroll: true });
+});
+el('admin').hidden = !hash.has('admin');
+el('admin').open = hash.has('admin');
+record.elements.kind.onchange = () => {
+  const extras = record.elements.extras;
+  extras.disabled = record.elements.kind.value === 'referral';
+  if (extras.disabled) extras.value = '0';
+};
+async function call(action, data) {
+  const params = new URLSearchParams({ action });
+  const request = { cache: 'no-store' };
+  if (action === 'balance') params.set('code', data.code);
+  else Object.assign(request, { method: 'POST', headers: {
+    authorization: 'Bearer ' + el('key').value, 'content-type': 'application/json',
+  }, body: JSON.stringify(data) });
+  const response = await fetch(location.pathname + '?' + params, request);
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || 'No se pudo completar la operación.');
+  return result;
+}
+async function run(button, output, work) {
+  button.disabled = true;
+  output.textContent = 'Procesando…';
+  try { await work(output); } catch (error) { output.textContent = error.message; }
+  finally { button.disabled = false; }
+}
+balance.onsubmit = event => {
+  event.preventDefault();
+  el('stamp').hidden = true;
+  run(balance.querySelector('button'), el('balanceResult'), async output => {
+    const result = await call('balance', { code: balance.elements.code.value.trim().toLowerCase() });
+    const format = date => date.split('-').reverse().join('/');
+    el('stampCount').textContent = result.stamps;
+    el('stampLabel').textContent = result.stamps === 1 ? 'sello acumulado' : 'sellos acumulados';
+    el('stamp').hidden = false;
+    output.textContent = 'Período del ' + format(result.starts) + ' hasta antes del ' + format(result.endsBefore) + '.';
+  });
+};
+el('create').onclick = () => {
+  el('cardActions').hidden = true;
+  return run(el('create'), el('cardLink'), async output => {
+    const { code, link } = await call('create', {});
+    const anchor = document.createElement('a');
+    anchor.href = link;
+    anchor.textContent = 'Abrir tarjeta del cliente';
+    cardUrl = link;
+    el('cardWhatsapp').href = whatsapp('¡Hola! Esta es tu tarjeta de Sellos MAC. Abrila para consultar tus sellos: ' + link);
+    el('copyCard').textContent = 'Copiar enlace de tarjeta';
+    el('cardActions').hidden = false;
+    output.replaceChildren(anchor);
+    record.elements.code.value = code;
+  });
+};
+record.onsubmit = event => {
+  event.preventDefault();
+  run(record.querySelector('button'), el('recordResult'), async output => {
+    const { added } = await call('record', { code: record.elements.code.value.trim().toLowerCase(),
+      booking: record.elements.booking.value, kind: record.elements.kind.value,
+      extras: Number(record.elements.extras.value) });
+    output.textContent = added + (added === 1 ? ' sello registrado.' : ' sellos registrados.');
+  });
+};
+if (hash.has('tarjeta')) {
+  balance.elements.code.value = hash.get('tarjeta');
+  if (balance.reportValidity()) balance.requestSubmit();
+}
+
+const clientChat = el('client-chat');
+const clientForm = el('client-form');
+const staffForm = el('staff-form');
+const threads = el('threads');
+const options = [...document.querySelectorAll('.game-option')];
+const pending = new Set();
+let thread = '';
+try { thread = localStorage.getItem('mac-chat-thread') || ''; } catch {}
+const browserThread = () => {
+  if (!/^[a-f0-9]{32}$/.test(thread)) {
+    thread = crypto.randomUUID().replaceAll('-', '');
+    try { localStorage.setItem('mac-chat-thread',thread); } catch {}
+  }
+  return thread;
+};
+
+async function chatRequest(staff, id, body) {
+  const headers = {};
+  if (staff) headers.authorization = 'Bearer ' + el('key').value;
+  if (id) headers['x-mac-thread'] = id;
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  const response = await fetch('?action=' + (staff?'chat-admin':'chat'), {
+    method: body === undefined ? 'GET' : 'POST', headers,
+    body: body === undefined ? undefined : JSON.stringify({body}), cache:'no-store'
+  });
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || 'El chat aún no está disponible.');
+  return data;
+}
+
+function showMessages(id, messages) {
+  const container = el(id);
+  container.replaceChildren(...messages.map(message => {
+    const line = document.createElement('p');
+    line.textContent = (message.sender === 'mac' ? 'MAC: ' : 'Cliente: ') + message.body;
+    return line;
+  }));
+  container.scrollTop = container.scrollHeight;
+}
+
+options.forEach((option, index) => option.onclick = () => {
+  if (index === 7) {
+    el('card').scrollIntoView();
+    balance.elements.code.focus({preventScroll:true});
+    return;
+  }
+  if (option.dataset.stamp && !pending.has(option)) {
+    pending.add(option);
+    option.classList.add('is-stamped');
+    option.querySelector('span').textContent += ' · Sello por confirmar';
+    const counter = el('pending-stamps');
+    counter.hidden = false;
+    counter.textContent = pending.size + (pending.size === 1 ? ' sello por confirmar' : ' sellos por confirmar');
+  }
+  clientChat.hidden = false;
+  browserThread();
+  const message = clientForm.elements.message;
+  if (!message.value.trim()) message.value = option.dataset.message;
+  message.focus();
+});
+
+const loadClient = button => run(button, el('client-status'), async output => {
+  const data = await chatRequest(false,browserThread());
+  showMessages('client-messages',data.messages);
+  output.textContent = data.messages.length ? '' : 'Todavía no hay mensajes.';
+});
+el('refresh-client').onclick = () => loadClient(el('refresh-client'));
+if (/^[a-f0-9]{32}$/.test(thread)) {
+  clientChat.hidden = false;
+  loadClient(el('refresh-client'));
+}
+clientForm.onsubmit = event => {
+  event.preventDefault();
+  run(clientForm.querySelector('button'),el('client-status'),async output => {
+    const data = await chatRequest(false,browserThread(),clientForm.elements.message.value);
+    showMessages('client-messages',data.messages);
+    clientForm.reset();
+    output.textContent = 'Mensaje enviado a MAC.';
+  });
+};
+el('inbox').onclick = () => run(el('inbox'),el('staff-status'),async output => {
+  const data = await chatRequest(true);
+  const selected = threads.value;
+  threads.replaceChildren(new Option('Elegí una conversación',''), ...data.threads.map(item =>
+    new Option('Conversación ' + item.thread.slice(0,8),item.thread)));
+  threads.value = data.threads.some(item => item.thread === selected) ? selected : '';
+  if (threads.value) showMessages('staff-messages',(await chatRequest(true,threads.value)).messages);
+  else showMessages('staff-messages',[]);
+  output.textContent = data.threads.length ? '' : 'Todavía no hay conversaciones.';
+});
+threads.onchange = async () => {
+  const selected = threads.value;
+  showMessages('staff-messages',[]);
+  if (!selected) return;
+  try {
+    const data = await chatRequest(true,selected);
+    if (threads.value === selected) showMessages('staff-messages',data.messages);
+  } catch (error) { el('staff-status').textContent = error.message; }
+};
+staffForm.onsubmit = event => {
+  event.preventDefault();
+  const selected = threads.value;
+  run(staffForm.querySelector('button'),el('staff-status'),async output => {
+    if (!selected) throw Error('Elegí una conversación.');
+    const data = await chatRequest(true,selected,staffForm.elements.message.value);
+    if (threads.value === selected) showMessages('staff-messages',data.messages);
+    staffForm.reset();
+    output.textContent = 'Respuesta enviada.';
+  });
+};
+
+</script></html>`;

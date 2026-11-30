@@ -218,7 +218,8 @@ main{max-width:1700px}
 .stamp-slot.is-pending{border-style:dashed}
 .stamp-board{position:relative}
 #instagram-reward{margin-top:16px;padding-top:14px;border-top:1px solid #8f6593}
-#instagram-reward button{margin-top:10px}
+#instagram-reward button,#instagram-reward .action-link,#return-instagram{margin-top:10px}
+#return-instagram[hidden]{display:none}
 #instagram-confirmation{margin-top:12px}
 #instagram-followed{display:inline-block;width:auto;margin:0 6px 0 0;accent-color:var(--gold)}
 #stamp-reward{display:block;margin-top:10px;color:#ffe79b;font-weight:800}
@@ -247,12 +248,13 @@ main{max-width:1700px}
 <form id="instagram-reward" hidden>
 <label>Tu Usuario de instagram<input name="customer" type="text" maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
 <p>En Instagram, tocá <strong>Seguir</strong> en <strong>@djmario3582</strong>. Después volvé acá y confirmalo para recibir tu sello de plata.</p>
-<button>Abrir Instagram</button>
+<a class="action-link" id="open-instagram" href="https://www.instagram.com/djmario3582/" target="_blank" rel="noopener noreferrer">Abrir Instagram</a>
 <div id="instagram-confirmation" hidden>
 <label><input id="instagram-followed" type="checkbox"> Ya sigo a @djmario3582 en Instagram</label>
 <button id="claim-instagram-stamp" type="button" disabled>Recibir mi sello de plata</button>
 </div>
 </form>
+<a class="action-link" id="return-instagram" href="https://www.instagram.com/djmario3582/" target="_blank" rel="noopener noreferrer" hidden>Volver a abrir Instagram</a>
 <output id="stamp-reward" aria-live="polite"></output>
 <div class="stamp-sparks" aria-hidden="true"></div>
 </aside></div>
@@ -269,14 +271,24 @@ main{max-width:1700px}
 const el = id => document.getElementById(id);
 const like = el('like');
 const social = el('socialResult');
-const instagram = 'https://www.instagram.com/djmario3582/';
 const rewardForm = el('instagram-reward');
 const rewardMessage = el('stamp-reward');
 const claimStamp = el('claim-instagram-stamp');
 const followConfirmed = el('instagram-followed');
 followConfirmed.onchange = () => { claimStamp.disabled = !followConfirmed.checked; };
 let rewardName = '';
-try { rewardName = localStorage.getItem('mac-instagram-stamp') || ''; } catch {}
+const instagramAttemptKey = 'mac-instagram-attempt';
+const customer = rewardForm.elements.customer;
+const confirmation = el('instagram-confirmation');
+try {
+  rewardName = localStorage.getItem('mac-instagram-stamp') || '';
+  const attempt = localStorage.getItem(instagramAttemptKey);
+  if (attempt && !rewardName) {
+    customer.value = attempt;
+    rewardForm.hidden = false;
+    confirmation.hidden = false;
+  }
+} catch {}
 
 function showReward() {
   rewardMessage.textContent = '¡' + rewardName + ', sumaste un sello de plata!';
@@ -326,28 +338,32 @@ function celebrateStamp() {
   } catch {}
 }
 
-function openInstagram() {
-  window.open(instagram, '_blank', 'noopener,noreferrer');
-}
-
 like.onclick = () => {
   if (rewardName) {
-    openInstagram();
+    el('return-instagram').hidden = false;
+    showReward();
+    el('return-instagram').focus();
     return;
   }
   rewardForm.hidden = false;
-  rewardForm.elements.customer.focus();
+  customer.focus();
 };
 
 rewardForm.onsubmit = event => {
   event.preventDefault();
-  const customer = rewardForm.elements.customer;
-  if (!customer.value.trim() || rewardName) {
+  el('open-instagram').click();
+};
+
+el('open-instagram').onclick = event => {
+  const name = customer.value.trim();
+  if (!name || rewardName) {
+    event.preventDefault();
     customer.focus();
+    customer.reportValidity();
     return;
   }
-  openInstagram();
-  el('instagram-confirmation').hidden = false;
+  try { localStorage.setItem(instagramAttemptKey, name); } catch {}
+  confirmation.hidden = false;
   followConfirmed.focus();
 };
 
@@ -360,7 +376,10 @@ claimStamp.onclick = () => {
     return;
   }
   rewardName = name;
-  try { localStorage.setItem('mac-instagram-stamp', rewardName); } catch {}
+  try {
+    localStorage.setItem('mac-instagram-stamp', rewardName);
+    localStorage.removeItem(instagramAttemptKey);
+  } catch {}
   rewardForm.hidden = true;
   showReward();
   updateBoard(pending.size);

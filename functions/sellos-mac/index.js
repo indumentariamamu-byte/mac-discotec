@@ -408,7 +408,7 @@ let songMessage = '';
 try { songDraft.value = localStorage.getItem(songKey) || ''; } catch {}
 
 function updateSongList() {
-  const songs = songDraft.value.split('\n').map(song => song.trim()).filter(Boolean);
+  const songs = songDraft.value.split('\\n').map(song => song.trim()).filter(Boolean);
   const valid = songs.length > 0 && songs.length <= 10;
   el('spotify-count').textContent = songs.length + ' de 10 canciones' +
     (songs.length > 10 ? ' · Dejá hasta 10 para compartir.' : '');
@@ -416,8 +416,8 @@ function updateSongList() {
   copySongs.disabled = !valid;
   shareSongs.hidden = !valid;
   if (valid) {
-    songMessage = 'Hola, MAC. Estas son mis propuestas para la playlist:\n' +
-      songs.map((song, index) => (index + 1) + '. ' + song).join('\n');
+    songMessage = 'Hola, MAC. Estas son mis propuestas para la playlist:\\n' +
+      songs.map((song, index) => (index + 1) + '. ' + song).join('\\n');
     shareSongs.href = whatsapp(songMessage);
   } else {
     shareSongs.removeAttribute('href');

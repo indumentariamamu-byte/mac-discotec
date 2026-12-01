@@ -65,7 +65,7 @@ export async function onRequest({ request, env }) {
   const action = url.searchParams.get('action');
   if (request.method === 'GET' && !action) {
     return new Response(page, { headers: { ...headers, 'content-type': 'text/html; charset=utf-8',
-      'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; img-src 'self'; style-src-elem 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com" } });
+      'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src https://open.spotify.com; base-uri 'none'; frame-ancestors 'none'; img-src 'self'; style-src-elem 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com" } });
   }
   try {
     const period = seasonInfo(new Date(), env.MAC_SEASON_START_MONTH);
@@ -187,6 +187,14 @@ button,.action-link{background:var(--gold)}
 @media(prefers-reduced-motion:reduce){.promo-medal,.stamp:not([hidden]){animation:none}}
 
 #game,#client-chat{margin-bottom:16px}
+.spotify-game{margin-top:20px;padding:clamp(16px,4vw,24px);border:1px solid #326c52;border-radius:18px;background:#101c1a}
+.spotify-game h3{margin-top:0;color:#79ecab}
+.spotify-game iframe{display:block;width:100%;height:352px;border:0;border-radius:12px;margin-bottom:14px}
+.spotify-game .game-music-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.spotify-game .action-link,.spotify-game button{background:#1ed760;color:#12211a}
+.spotify-game .action-link[hidden]{display:none}
+.spotify-game textarea{min-height:130px}
+.spotify-game output{display:block;margin-top:8px}
 .game-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .game-option{position:relative;isolation:isolate;overflow:hidden;text-align:left;border:1px solid #705273;border-radius:17px;padding:15px;min-height:124px;background:#16172c;color:white;display:flex;align-items:end}
 .game-option img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
@@ -259,7 +267,20 @@ main{max-width:1700px}
 <output id="stamp-reward" aria-live="polite"></output>
 <div class="stamp-sparks" aria-hidden="true"></div>
 </aside></div>
-<section id="game" aria-labelledby="game-title"><h2 id="game-title">¿Cuántos descuentos podés usar?</h2><p>Elegí qué querés hacer. Tenés un 5% en cada extra y podés sumar sellos con tus fiestas y referidos.</p><div class="game-grid"><button type="button" class="game-option" data-message="Hola, quiero organizar una fiesta con MAC." data-stamp="true"><img src="/hero-dj.webp" alt="" loading="lazy"><span>Hacer una fiesta</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo registrar un referido." data-stamp="true"><img src="/service-dj.webp" alt="" loading="lazy"><span>Quiero pasar un referido</span></button><button type="button" class="game-option" data-message="Hola, ya hice una fiesta con MAC y quiero consultar por mis sellos." data-stamp="true"><img src="/service-lighting.webp" alt="" loading="lazy"><span>Yo ya hice una fiesta con ustedes</span></button><button type="button" class="game-option" data-message="Hola, quiero pedir un presupuesto."><img src="/service-setup.webp" alt="" loading="lazy"><span>Pedir presupuesto</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar disponibilidad para una fecha."><img src="/service-screen.webp" alt="" loading="lazy"><span>Consultar una fecha</span></button><button type="button" class="game-option" data-message="Hola, quiero ayuda para elegir los extras de mi fiesta."><img src="/service-sound.webp" alt="" loading="lazy"><span>Elegir mis extras</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo usar el 5% en extras."><img src="/service-lighting.webp" alt="" loading="lazy"><span>Consultar mi 5%</span></button><button type="button" class="game-option" data-show-stamps><img src="/mac-discotec-vinyl.jpg" alt="" loading="lazy"><span>Ver mis sellos</span></button><button type="button" class="game-option" data-message="Hola, quiero hablar con el equipo de MAC."><img src="/service-microphones.webp" alt="" loading="lazy"><span>Hablar con MAC</span></button></div></section>
+<section id="game" aria-labelledby="game-title"><h2 id="game-title">¿Cuántos descuentos podés usar?</h2><p>Elegí qué querés hacer. Tenés un 5% en cada extra y podés sumar sellos con tus fiestas y referidos.</p><div class="game-grid"><button type="button" class="game-option" data-message="Hola, quiero organizar una fiesta con MAC." data-stamp="true"><img src="/hero-dj.webp" alt="" loading="lazy"><span>Hacer una fiesta</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo registrar un referido." data-stamp="true"><img src="/service-dj.webp" alt="" loading="lazy"><span>Quiero pasar un referido</span></button><button type="button" class="game-option" data-message="Hola, ya hice una fiesta con MAC y quiero consultar por mis sellos." data-stamp="true"><img src="/service-lighting.webp" alt="" loading="lazy"><span>Yo ya hice una fiesta con ustedes</span></button><button type="button" class="game-option" data-message="Hola, quiero pedir un presupuesto."><img src="/service-setup.webp" alt="" loading="lazy"><span>Pedir presupuesto</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar disponibilidad para una fecha."><img src="/service-screen.webp" alt="" loading="lazy"><span>Consultar una fecha</span></button><button type="button" class="game-option" data-message="Hola, quiero ayuda para elegir los extras de mi fiesta."><img src="/service-sound.webp" alt="" loading="lazy"><span>Elegir mis extras</span></button><button type="button" class="game-option" data-message="Hola, quiero consultar cómo usar el 5% en extras."><img src="/service-lighting.webp" alt="" loading="lazy"><span>Consultar mi 5%</span></button><button type="button" class="game-option" data-show-stamps><img src="/mac-discotec-vinyl.jpg" alt="" loading="lazy"><span>Ver mis sellos</span></button><button type="button" class="game-option" data-message="Hola, quiero hablar con el equipo de MAC."><img src="/service-microphones.webp" alt="" loading="lazy"><span>Hablar con MAC</span></button></div>
+<div class="spotify-game" aria-labelledby="spotify-game-title">
+<h3 id="spotify-game-title">Spotify · Elegí hasta 10 canciones</h3>
+<iframe title="Playlist de MAC Discoteque en Spotify" src="https://open.spotify.com/embed/playlist/7paXbcY1MkFlVkRU2oRJYi" loading="lazy" allow="autoplay; encrypted-media; fullscreen; picture-in-picture"></iframe>
+<a class="action-link" href="https://open.spotify.com/playlist/7paXbcY1MkFlVkRU2oRJYi" target="_blank" rel="noopener noreferrer">Abrir playlist en Spotify</a>
+<p id="song-instructions">Escribí el título y el artista o pegá un enlace de Spotify. Poné una canción por línea y compartí tus propuestas con MAC.</p>
+<label>Tus canciones<textarea id="spotify-songs" maxlength="2500" rows="5" aria-describedby="song-instructions spotify-count"></textarea></label>
+<output id="spotify-count" aria-live="polite">0 de 10 canciones</output>
+<div class="game-music-actions">
+<button id="copy-songs" type="button" disabled>Copiar canciones</button>
+<a class="action-link" id="share-songs" target="_blank" rel="noopener noreferrer" hidden>Compartir por WhatsApp</a>
+</div>
+<output id="spotify-feedback" aria-live="polite"></output>
+</div></section>
 <section id="client-chat" hidden><h2>Chat con MAC</h2><p>Dejanos tu consulta acá. Volvé desde este navegador para ver nuestra respuesta.</p><div id="client-messages" class="chat-log"></div><form id="client-form"><label>Tu mensaje<textarea name="message" maxlength="600" required></textarea></label><button>Enviar a MAC</button></form><button type="button" id="refresh-client">Ver respuestas</button><output id="client-status" aria-live="polite"></output></section>
 <details id="admin" hidden><summary>Administración MAC</summary><label>Clave de administración<input id="key" type="password" autocomplete="off"></label>
 <button id="create" type="button">Crear tarjeta</button><output id="cardLink" aria-live="polite"></output><div class="card-actions" id="cardActions" hidden><a class="action-link" id="cardWhatsapp" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Enviar tarjeta por WhatsApp</a><button type="button" id="copyCard">Copiar enlace de tarjeta</button></div>
@@ -378,6 +399,46 @@ claimStamp.onclick = () => {
   celebrateStamp();
 };
 const whatsapp = message => 'https://wa.me/?text=' + encodeURIComponent(message);
+const songDraft = el('spotify-songs');
+const copySongs = el('copy-songs');
+const shareSongs = el('share-songs');
+const spotifyFeedback = el('spotify-feedback');
+const songKey = 'mac-spotify-songs';
+let songMessage = '';
+try { songDraft.value = localStorage.getItem(songKey) || ''; } catch {}
+
+function updateSongList() {
+  const songs = songDraft.value.split('\n').map(song => song.trim()).filter(Boolean);
+  const valid = songs.length > 0 && songs.length <= 10;
+  el('spotify-count').textContent = songs.length + ' de 10 canciones' +
+    (songs.length > 10 ? ' · Dejá hasta 10 para compartir.' : '');
+  songDraft.setAttribute('aria-invalid', String(songs.length > 10));
+  copySongs.disabled = !valid;
+  shareSongs.hidden = !valid;
+  if (valid) {
+    songMessage = 'Hola, MAC. Estas son mis propuestas para la playlist:\n' +
+      songs.map((song, index) => (index + 1) + '. ' + song).join('\n');
+    shareSongs.href = whatsapp(songMessage);
+  } else {
+    shareSongs.removeAttribute('href');
+  }
+}
+
+songDraft.oninput = () => {
+  spotifyFeedback.textContent = '';
+  updateSongList();
+  try { localStorage.setItem(songKey, songDraft.value); } catch {}
+};
+copySongs.onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(songMessage);
+    spotifyFeedback.textContent = 'Canciones copiadas.';
+  } catch {
+    songDraft.select();
+    spotifyFeedback.textContent = 'Seleccionamos tus canciones para que las copies.';
+  }
+};
+updateSongList();
 const promoLink = location.origin + '/sellos-mac';
 el('promoWhatsapp').href = whatsapp('Conocé Sellos de Descuentos de MAC Discoteque y el 5% en extras: ' + promoLink);
 let cardUrl = '';
